@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>作者名单 · LFM3 技术报告中文版</title>
+  <link rel="stylesheet" href="assets/katex/katex.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="mobile-bar">
+    <a class="brand-mini" href="index.html">
+      <img src="assets/images/logo_liquid.png" alt="Liquid AI">
+      <span>LFM3 技术报告</span>
+    </a>
+    <button id="menu-toggle" class="menu-btn" type="button">目录</button>
+  </header>
+  <aside id="toc-sidebar" aria-label="目录导航">
+  <div class="toc-header">
+    <a class="toc-brand" href="index.html">
+      <img src="assets/images/logo_liquid.png" alt="Liquid AI">
+      <span>LFM3 技术报告</span>
+    </a>
+    <div class="toc-tools">
+      <a class="toc-pill" href="index.html">首页</a>
+      <a class="toc-pill" href="search.html">全文搜索</a>
+      <a class="toc-pill" href="references.html">参考文献</a>
+    </div>
+  </div>
+  <nav class="toc-scroll">
+    <ul class="toc-list">
+      <li><a href="introduction.html"><span class="toc-num">1</span>引言</a></li><li><a href="design.html"><span class="toc-num">2</span>硬件在环搜索</a></li><li><a href="architecture.html"><span class="toc-num">3</span>主干网络架构</a></li><li><a href="components.html"><span class="toc-num">4</span>面向端侧设备的多模态组件</a></li><li><a href="pretraining.html"><span class="toc-num">5</span>预训练</a></li><li><a href="chat.html"><span class="toc-num">6</span>聊天格式、推理与工具</a></li><li><a href="posttraining.html"><span class="toc-num">7</span>文本模型：LFM3-1.7B</a></li><li><a href="vision.html"><span class="toc-num">8</span>视觉语言模型：LFM3-VL-2B</a></li><li><a href="audio.html"><span class="toc-num">9</span>音频模型：LFM3-Audio-2B</a></li><li><a href="omni.html"><span class="toc-num">10</span>全模态模型：LFM3-Omni-2B</a></li><li><a href="decision.html"><span class="toc-num">11</span>决策模型：d1-2B 与 d1-Omni-2B</a></li><li><a href="deployment.html"><span class="toc-num">12</span>部署格式</a></li><li><a href="specialization.html"><span class="toc-num">13</span>特化案例研究</a></li><li><a href="related.html"><span class="toc-num">14</span>相关工作</a></li><li><a href="conclusion.html"><span class="toc-num">15</span>结论</a></li><li class="toc-current"><a href="authors.html"><span class="toc-num">16</span>作者名单</a></li><li class="toc-divider">附录与参考</li><li><a href="references.html">参考文献</a></li><li><a href="appendix.html"><span class="toc-num">附录</span>补充实验与细节（A–J）</a></li>
+    </ul>
+  </nav>
+</aside>
+  <div class="page-shell">
+    <main class="article-main">
+      <h1 id="ref-sec-contributors" class="section-title"><span class="sec-num">16</span> 作者名单<a class="heading-link" href="#ref-sec-contributors" aria-label="锚点链接">#</a></h1>
+<p><strong>贡献者（按姓氏字母顺序排列）：</strong> Mayank Agarwal, Rouzbeh Amin Tafreshi, Alexander Amini, Ishwarya Ananthabhotla, Farris Atif, Mihir Bafna, David Berrios, Samuel J.&nbsp;Broughton, Jonathan Buchanan, Aldo Gael Carranza, Tanush Chopra, Tarek Dakhran, Song Duong, Alfred Eng, Fernando Fernandes Neto, Sinoué Gad, Akhilesh Deepak Gotmare, Marc Härkönen, Ramin Hasani, Brandon Huang, Saniya Karwa, Calder Katyal, Yuri Khrustalev, Yongmin Kim, Maxime Labonne, Aurélien Lac, Mathias Lechner, Simon Sanghyuk Lee, Zetian Li, Jens Lücke, Karthik Macherla, Anthony Maltsev, Piotr Mazurek, Leonie Monigatti, Edoardo Mosca, Tyler Murray, Khoi Nguyen, Paul Pak, Rom N. Parnichkun, Anna Piunova, Nathan Ranchin, Bettina Schlager, Sina J. Semnani, Tim Seyde, Alay Shah, Ryan Shubert, Satyen Singh, Jimmy T.H. Smith, Samuel Stevens, Aditya Tadimeti, Masao Taketani, Sergei Tilga, Liren Tu, Raahul Vignesh, Jiahui Wang, Kyle Bruce Wheeler, Paul Willot, Changyi Yang, Tianshu Yu, Alex Yuan, Hongkuan Zhang.</p>
+      <nav class="prev-next" aria-label="章节翻页"><a class="nav-prev" href="conclusion.html"><span class="nav-dir">← 上一节</span><span>15 结论</span></a><a class="nav-next" href="references.html"><span class="nav-dir">下一节 →</span><span>参考文献</span></a></nav>
+    </main>
+  </div>
+  <div id="lightbox" role="dialog" aria-label="放大查看图片"></div>
+  <script>
+(function(){
+  const btn = document.getElementById('menu-toggle');
+  const sb = document.getElementById('toc-sidebar');
+  if (btn && sb) {
+    btn.addEventListener('click', () => sb.classList.toggle('open'));
+    document.addEventListener('click', (e) => {
+      if (sb.classList.contains('open') && !sb.contains(e.target) && e.target !== btn) {
+        sb.classList.remove('open');
+      }
+    });
+  }
+  const lb = document.getElementById('lightbox');
+  if (lb) {
+    document.querySelectorAll('img.zoomable').forEach((img) => {
+      img.addEventListener('click', () => {
+        lb.innerHTML = '';
+        const clone = document.createElement('img');
+        clone.src = img.src;
+        clone.alt = img.alt || '';
+        lb.appendChild(clone);
+        lb.classList.add('open');
+      });
+    });
+    lb.addEventListener('click', () => lb.classList.remove('open'));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') lb.classList.remove('open');
+    });
+  }
+})();
+</script>
+</body>
+</html>

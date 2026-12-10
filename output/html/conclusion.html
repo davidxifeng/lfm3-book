@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>结论 · LFM3 技术报告中文版</title>
+  <link rel="stylesheet" href="assets/katex/katex.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="mobile-bar">
+    <a class="brand-mini" href="index.html">
+      <img src="assets/images/logo_liquid.png" alt="Liquid AI">
+      <span>LFM3 技术报告</span>
+    </a>
+    <button id="menu-toggle" class="menu-btn" type="button">目录</button>
+  </header>
+  <aside id="toc-sidebar" aria-label="目录导航">
+  <div class="toc-header">
+    <a class="toc-brand" href="index.html">
+      <img src="assets/images/logo_liquid.png" alt="Liquid AI">
+      <span>LFM3 技术报告</span>
+    </a>
+    <div class="toc-tools">
+      <a class="toc-pill" href="index.html">首页</a>
+      <a class="toc-pill" href="search.html">全文搜索</a>
+      <a class="toc-pill" href="references.html">参考文献</a>
+    </div>
+  </div>
+  <nav class="toc-scroll">
+    <ul class="toc-list">
+      <li><a href="introduction.html"><span class="toc-num">1</span>引言</a></li><li><a href="design.html"><span class="toc-num">2</span>硬件在环搜索</a></li><li><a href="architecture.html"><span class="toc-num">3</span>主干网络架构</a></li><li><a href="components.html"><span class="toc-num">4</span>面向端侧设备的多模态组件</a></li><li><a href="pretraining.html"><span class="toc-num">5</span>预训练</a></li><li><a href="chat.html"><span class="toc-num">6</span>聊天格式、推理与工具</a></li><li><a href="posttraining.html"><span class="toc-num">7</span>文本模型：LFM3-1.7B</a></li><li><a href="vision.html"><span class="toc-num">8</span>视觉语言模型：LFM3-VL-2B</a></li><li><a href="audio.html"><span class="toc-num">9</span>音频模型：LFM3-Audio-2B</a></li><li><a href="omni.html"><span class="toc-num">10</span>全模态模型：LFM3-Omni-2B</a></li><li><a href="decision.html"><span class="toc-num">11</span>决策模型：d1-2B 与 d1-Omni-2B</a></li><li><a href="deployment.html"><span class="toc-num">12</span>部署格式</a></li><li><a href="specialization.html"><span class="toc-num">13</span>特化案例研究</a></li><li><a href="related.html"><span class="toc-num">14</span>相关工作</a></li><li class="toc-current"><a href="conclusion.html"><span class="toc-num">15</span>结论</a><ul class="toc-sub"><li><a href="#ref-unknown"><span class="toc-num"></span>局限性</a></li><li><a href="#ref-subsec-avail"><span class="toc-num">15.2</span>可用性</a></li></ul></li><li><a href="authors.html"><span class="toc-num">16</span>作者名单</a></li><li class="toc-divider">附录与参考</li><li><a href="references.html">参考文献</a></li><li><a href="appendix.html"><span class="toc-num">附录</span>补充实验与细节（A–J）</a></li>
+    </ul>
+  </nav>
+</aside>
+  <div class="page-shell">
+    <main class="article-main">
+      <h1 id="ref-sec-conclusion" class="section-title"><span class="sec-num">15</span> 结论<a class="heading-link" href="#ref-sec-conclusion" aria-label="锚点链接">#</a></h1>
+<p>LFM3 是建立在单一预训练主干网络之上的一系列原生多模态 2B 级模型。其视觉编码器、因果音频编码器与语音输出路径均面向端侧使用而设计，因为在端侧场景中，编码器计算量、流式输入与实时语音输出决定了模型是否切实可用。同一主干网络配合所需组件，可服务于文本、视觉、音频、全模态与决策模型；这些模型可运行于手机、笔记本电脑、单板计算机与机器人平台，并可在单张 GPU 上微调。该三混合主干网络将键值缓存中不断增长的部分限定在其 24 层中的 6 层之内。在此基础上，LFM3-1.7B 在智能体、工具使用、编程、指令遵循、知识与长上下文基准测试上的平均得分高于更大的 Qwen3.5-9B，LFM3-VL-2B 则领先同等规模的视觉语言模型至少 7.4 分。LFM3-Audio-2B 在所对比的模型中具有最低的多语言识别误差与最佳的语音合成质量，LFM3-Omni-2B 在全部三个音视频基准测试上表现最佳，而 d1-2B 以约三分之二的参数量在决策基准测试上超越了其 3B 的前代模型。</p>
+<h2 id="ref-unknown" class="subsection-title">局限性<a class="heading-link" href="#ref-unknown" aria-label="锚点链接">#</a></h2>
+<p><strong class="para-lead">能力。</strong> 以 1.7B 参数运行时，LFM3-1.7B 在 GPQA Diamond 与不使用工具时的 Humanity&#x27;s Last Exam 等知识密集型评测上落后于更大的模型，在智能体编程（SWE-bench 与 Terminal-Bench）上亦然，在 128K 个词元的 RULER 上同样如此。我们建议对知识密集型任务使用检索或搜索，并且不建议将该模型用于智能体编程或复杂的多步推理。它的 AA-Omniscience 特征表现为准确率较低而非幻觉率较高，这表明它通常会在不知道答案时拒绝作答。</p>
+<p><strong class="para-lead">多模态范围。</strong> LFM3-VL-2B 不建议用于编程或复杂推理，其与更大模型之间最大的差距在于长视频理解与多模态智能体工具使用。LFM3-Audio-2B 仅支持英语的交错式语音聊天与实时转写。LiquidCodec 在重构的 PESQ 与字符错误率上落后于 NanoCodec。LFM3-Omni-2B 不会先推理再作答，其 32K 上下文也限制了它所能接纳的同时包含声音的视频长度。d1-Omni-2B 在较长的口语内容上准确率会下降。d1-2B 在超过约 64K 个词元的状态上可靠性会降低，且其对计数与分数的估计比对自由取值量更为可靠。</p>
+<h2 id="ref-subsec-avail" class="subsection-title"><span class="sec-num">15.2</span> 可用性<a class="heading-link" href="#ref-subsec-avail" aria-label="锚点链接">#</a></h2>
+<p>本报告中的所有模型均以 LFM Open License v1.0 开放权重发布，可在 <a class="ext-link" href="https://huggingface.co/collections/LiquidAI/lfm3" target="_blank" rel="noopener">huggingface.co/collections/LiquidAI/lfm3</a> 获取，同时还提供量化变体（视模型而定，包括 FP8、NVFP4、GGUF、MLX 或 ONNX；第&nbsp;<a class="xref" href="deployment.html#ref-sec-deployment">12</a>&nbsp;节）与微调笔记本。LiquidCodec 亦可作为独立模型在 <a class="ext-link" href="https://huggingface.co/LiquidAI/Liquid-Codec" target="_blank" rel="noopener">huggingface.co/LiquidAI/Liquid-Codec</a> 获取。LFM3 可在 <code>llama.cpp</code>、MLX、vLLM、SGLang、Transformers 与 ONNX Runtime 中运行。</p>
+      <nav class="prev-next" aria-label="章节翻页"><a class="nav-prev" href="related.html"><span class="nav-dir">← 上一节</span><span>14 相关工作</span></a><a class="nav-next" href="authors.html"><span class="nav-dir">下一节 →</span><span>16 作者名单</span></a></nav>
+    </main>
+  </div>
+  <div id="lightbox" role="dialog" aria-label="放大查看图片"></div>
+  <script>
+(function(){
+  const btn = document.getElementById('menu-toggle');
+  const sb = document.getElementById('toc-sidebar');
+  if (btn && sb) {
+    btn.addEventListener('click', () => sb.classList.toggle('open'));
+    document.addEventListener('click', (e) => {
+      if (sb.classList.contains('open') && !sb.contains(e.target) && e.target !== btn) {
+        sb.classList.remove('open');
+      }
+    });
+  }
+  const lb = document.getElementById('lightbox');
+  if (lb) {
+    document.querySelectorAll('img.zoomable').forEach((img) => {
+      img.addEventListener('click', () => {
+        lb.innerHTML = '';
+        const clone = document.createElement('img');
+        clone.src = img.src;
+        clone.alt = img.alt || '';
+        lb.appendChild(clone);
+        lb.classList.add('open');
+      });
+    });
+    lb.addEventListener('click', () => lb.classList.remove('open'));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') lb.classList.remove('open');
+    });
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>预训练 · LFM3 技术报告中文版</title>
+  <link rel="stylesheet" href="assets/katex/katex.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="mobile-bar">
+    <a class="brand-mini" href="index.html">
+      <img src="assets/images/logo_liquid.png" alt="Liquid AI">
+      <span>LFM3 技术报告</span>
+    </a>
+    <button id="menu-toggle" class="menu-btn" type="button">目录</button>
+  </header>
+  <aside id="toc-sidebar" aria-label="目录导航">
+  <div class="toc-header">
+    <a class="toc-brand" href="index.html">
+      <img src="assets/images/logo_liquid.png" alt="Liquid AI">
+      <span>LFM3 技术报告</span>
+    </a>
+    <div class="toc-tools">
+      <a class="toc-pill" href="index.html">首页</a>
+      <a class="toc-pill" href="search.html">全文搜索</a>
+      <a class="toc-pill" href="references.html">参考文献</a>
+    </div>
+  </div>
+  <nav class="toc-scroll">
+    <ul class="toc-list">
+      <li><a href="introduction.html"><span class="toc-num">1</span>引言</a></li><li><a href="design.html"><span class="toc-num">2</span>硬件在环搜索</a></li><li><a href="architecture.html"><span class="toc-num">3</span>主干网络架构</a></li><li><a href="components.html"><span class="toc-num">4</span>面向端侧设备的多模态组件</a></li><li class="toc-current"><a href="pretraining.html"><span class="toc-num">5</span>预训练</a><ul class="toc-sub"><li><a href="#ref-subsec-pt_data"><span class="toc-num">5.1</span>数据</a></li><li><a href="#ref-subsec-midtraining"><span class="toc-num">5.2</span>中期训练与上下文扩展</a></li><li><a href="#ref-subsec-base"><span class="toc-num">5.3</span>基座模型</a></li></ul></li><li><a href="chat.html"><span class="toc-num">6</span>聊天格式、推理与工具</a></li><li><a href="posttraining.html"><span class="toc-num">7</span>文本模型：LFM3-1.7B</a></li><li><a href="vision.html"><span class="toc-num">8</span>视觉语言模型：LFM3-VL-2B</a></li><li><a href="audio.html"><span class="toc-num">9</span>音频模型：LFM3-Audio-2B</a></li><li><a href="omni.html"><span class="toc-num">10</span>全模态模型：LFM3-Omni-2B</a></li><li><a href="decision.html"><span class="toc-num">11</span>决策模型：d1-2B 与 d1-Omni-2B</a></li><li><a href="deployment.html"><span class="toc-num">12</span>部署格式</a></li><li><a href="specialization.html"><span class="toc-num">13</span>特化案例研究</a></li><li><a href="related.html"><span class="toc-num">14</span>相关工作</a></li><li><a href="conclusion.html"><span class="toc-num">15</span>结论</a></li><li><a href="authors.html"><span class="toc-num">16</span>作者名单</a></li><li class="toc-divider">附录与参考</li><li><a href="references.html">参考文献</a></li><li><a href="appendix.html"><span class="toc-num">附录</span>补充实验与细节（A–J）</a></li>
+    </ul>
+  </nav>
+</aside>
+  <div class="page-shell">
+    <main class="article-main">
+      <h1 id="ref-sec-pretraining" class="section-title"><span class="sec-num">5</span> 预训练<a class="heading-link" href="#ref-sec-pretraining" aria-label="锚点链接">#</a></h1>
+<p>LFM3-1.7B-Base 分两个阶段进行预训练，总规模约为 22T 个 token。其中主阶段约包含 18T 个 token，全部采用 4K-token 上下文；中期训练阶段包含最后 3.5T 个 token，并将上下文窗口从 4K 扩展至 256K 个 token。图&nbsp;<a class="xref" href="#ref-fig-pretrain">9</a> 和表&nbsp;<a class="xref" href="#ref-tab-pretrain">8</a> 总结了各阶段的划分。</p>
+<figure id="ref-fig-pretrain" class="report-figure"><div class="fig-media"><img class="fig-svg zoomable" src="assets/svg/fig_pretrain.svg" alt="LFM3-1.7B-Base 的预训练阶段。词元数为近似值，各阶段合计约 22T 词元。方框宽度不按比例绘制。"></div><figcaption><span class="caption-label">图 9：</span><strong>LFM3-1.7B-Base 的预训练阶段。</strong>词元数为近似值，各阶段合计约 22T 词元。方框宽度不按比例绘制。</figcaption></figure>
+<figure id="ref-tab-pretrain" class="report-table"><div class="table-wrap"><table class="data-table"><thead><tr><th class="col-left"><strong>阶段</strong></th><th class="col-left"><strong>阶段与数据重点</strong></th><th class="col-right"><strong>词元数</strong></th><th class="col-right"><strong>上下文长度</strong></th></tr></thead><tbody><tr><td class="col-left">主预训练</td><td class="col-left">网页与合成数据</td><td class="col-right"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>∼</mo></mrow><annotation encoding="application/x-tex">\sim</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.3669em;"></span><span class="mrel">∼</span></span></span></span>15T</td><td class="col-right">4,096</td></tr><tr><td class="col-left"></td><td class="col-left">代码、数学与科学</td><td class="col-right">3T</td><td class="col-right">4,096</td></tr><tr class="row-mid"><td class="col-left">中期训练</td><td class="col-left">精选的高质量数据，包含智能体轨迹与工具调用</td><td class="col-right">3T</td><td class="col-right">32,768</td></tr><tr><td class="col-left"></td><td class="col-left">长上下文扩展</td><td class="col-right">500B</td><td class="col-right">131,072</td></tr><tr><td class="col-left"></td><td class="col-left">长上下文扩展</td><td class="col-right">50B</td><td class="col-right">262,144</td></tr><tr class="row-mid"><td class="col-left"><strong>总计</strong></td><td class="col-left"></td><td class="col-right"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>∼</mo></mrow><annotation encoding="application/x-tex">\sim</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.3669em;"></span><span class="mrel">∼</span></span></span></span>22T</td><td class="col-right"></td></tr></tbody></table></div><figcaption><span class="caption-label">表 8：</span><strong>预训练阶段。</strong>中期训练阶段占最后的 3.5T 个词元。</figcaption></figure>
+<h2 id="ref-subsec-pt_data" class="subsection-title"><span class="sec-num">5.1</span> 数据<a class="heading-link" href="#ref-subsec-pt_data" aria-label="锚点链接">#</a></h2>
+<p>与 LFM2 的数据混合&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-liquid2025lfm2">Liquid AI, 2025</a>)</span> 相比，LFM3 的数据混合包含更多的科学论文、更多的仓库级代码、更广泛的知识来源，并且数学内容的占比显著更高。主阶段从网页数据和合成数据起步，随后逐步转向代码、数学与科学内容。多语言数据涵盖第&nbsp;<a class="xref" href="architecture.html#ref-subsec-backbone">3.1</a>&nbsp;节所列的 16 种文本语言。由于 128K 词表对新增的非拉丁文字语言的编码效率远高于 LFM2 词表&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-liquid2026tokexp">Smith et al., 2026</a>)</span>，相同的 token 预算可以覆盖这些语言中更多的文本。</p>
+<h2 id="ref-subsec-midtraining" class="subsection-title"><span class="sec-num">5.2</span> 中期训练与上下文扩展<a class="heading-link" href="#ref-subsec-midtraining" aria-label="锚点链接">#</a></h2>
+<p>最后 3.5T 个 token 采用经精心筛选、质量更高的数据，其中智能体轨迹和多样化工具调用的占比高于主阶段，目的是使模型为智能体后训练阶段做好准备。中期训练还包括带思考轨迹与不带思考轨迹的聊天数据，并采用与后训练后的 LFM3-1.7B 相同的聊天模板进行格式化（第&nbsp;<a class="xref" href="chat.html#ref-sec-chat">6</a>&nbsp;节）。因此，基座模型本身已经遵循该聊天模板。当通过该模板进行提示时，LFM3-1.7B-Base 默认以思考轨迹开场；而当预填充一个空轨迹时，则直接作答。</p>
+<p>上下文窗口通过三个步骤进行扩展：3T 个 token 对应 32K 上下文、500B 个 token 对应 128K 上下文、50B 个 token 对应 256K 上下文。所发布的 LFM3-1.7B-Base 与 LFM3-1.7B 检查点均支持完整的 256K-token 窗口（262,144 个 token）。扩展过程中不修改全局层的 RoPE 基数，因为这些层只对每个注意力头的半数高频分量进行旋转，另一半保持不旋转（第&nbsp;<a class="xref" href="architecture.html#ref-subsec-backbone">3.1</a>&nbsp;节）。只有六个全局层能够看到完整的上下文，而滑动窗口层和卷积层在任何上下文长度下都只处理相同的局部片段。</p>
+<p>我们分别评估带推理与不带推理的中期训练检查点，以免一种模式下的收益掩盖另一种模式下的损失。</p>
+<h2 id="ref-subsec-base" class="subsection-title"><span class="sec-num">5.3</span> 基座模型<a class="heading-link" href="#ref-subsec-base" aria-label="锚点链接">#</a></h2>
+<p>我们发布 LFM3-1.7B-Base，供需要进行大量适配的用途使用，例如特定语言或特定领域的助手、在专有数据上训练，以及后训练研究。本报告中的所有多模态模型与决策模型均基于它构建（图&nbsp;<a class="xref" href="index.html#ref-fig-family">1</a>）。</p>
+      <nav class="prev-next" aria-label="章节翻页"><a class="nav-prev" href="components.html"><span class="nav-dir">← 上一节</span><span>4 面向端侧设备的多模态组件</span></a><a class="nav-next" href="chat.html"><span class="nav-dir">下一节 →</span><span>6 聊天格式、推理与工具</span></a></nav>
+    </main>
+  </div>
+  <div id="lightbox" role="dialog" aria-label="放大查看图片"></div>
+  <script>
+(function(){
+  const btn = document.getElementById('menu-toggle');
+  const sb = document.getElementById('toc-sidebar');
+  if (btn && sb) {
+    btn.addEventListener('click', () => sb.classList.toggle('open'));
+    document.addEventListener('click', (e) => {
+      if (sb.classList.contains('open') && !sb.contains(e.target) && e.target !== btn) {
+        sb.classList.remove('open');
+      }
+    });
+  }
+  const lb = document.getElementById('lightbox');
+  if (lb) {
+    document.querySelectorAll('img.zoomable').forEach((img) => {
+      img.addEventListener('click', () => {
+        lb.innerHTML = '';
+        const clone = document.createElement('img');
+        clone.src = img.src;
+        clone.alt = img.alt || '';
+        lb.appendChild(clone);
+        lb.classList.add('open');
+      });
+    });
+    lb.addEventListener('click', () => lb.classList.remove('open'));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') lb.classList.remove('open');
+    });
+  }
+})();
+</script>
+</body>
+</html>

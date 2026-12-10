@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>聊天格式、推理与工具 · LFM3 技术报告中文版</title>
+  <link rel="stylesheet" href="assets/katex/katex.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="mobile-bar">
+    <a class="brand-mini" href="index.html">
+      <img src="assets/images/logo_liquid.png" alt="Liquid AI">
+      <span>LFM3 技术报告</span>
+    </a>
+    <button id="menu-toggle" class="menu-btn" type="button">目录</button>
+  </header>
+  <aside id="toc-sidebar" aria-label="目录导航">
+  <div class="toc-header">
+    <a class="toc-brand" href="index.html">
+      <img src="assets/images/logo_liquid.png" alt="Liquid AI">
+      <span>LFM3 技术报告</span>
+    </a>
+    <div class="toc-tools">
+      <a class="toc-pill" href="index.html">首页</a>
+      <a class="toc-pill" href="search.html">全文搜索</a>
+      <a class="toc-pill" href="references.html">参考文献</a>
+    </div>
+  </div>
+  <nav class="toc-scroll">
+    <ul class="toc-list">
+      <li><a href="introduction.html"><span class="toc-num">1</span>引言</a></li><li><a href="design.html"><span class="toc-num">2</span>硬件在环搜索</a></li><li><a href="architecture.html"><span class="toc-num">3</span>主干网络架构</a></li><li><a href="components.html"><span class="toc-num">4</span>面向端侧设备的多模态组件</a></li><li><a href="pretraining.html"><span class="toc-num">5</span>预训练</a></li><li class="toc-current"><a href="chat.html"><span class="toc-num">6</span>聊天格式、推理与工具</a></li><li><a href="posttraining.html"><span class="toc-num">7</span>文本模型：LFM3-1.7B</a></li><li><a href="vision.html"><span class="toc-num">8</span>视觉语言模型：LFM3-VL-2B</a></li><li><a href="audio.html"><span class="toc-num">9</span>音频模型：LFM3-Audio-2B</a></li><li><a href="omni.html"><span class="toc-num">10</span>全模态模型：LFM3-Omni-2B</a></li><li><a href="decision.html"><span class="toc-num">11</span>决策模型：d1-2B 与 d1-Omni-2B</a></li><li><a href="deployment.html"><span class="toc-num">12</span>部署格式</a></li><li><a href="specialization.html"><span class="toc-num">13</span>特化案例研究</a></li><li><a href="related.html"><span class="toc-num">14</span>相关工作</a></li><li><a href="conclusion.html"><span class="toc-num">15</span>结论</a></li><li><a href="authors.html"><span class="toc-num">16</span>作者名单</a></li><li class="toc-divider">附录与参考</li><li><a href="references.html">参考文献</a></li><li><a href="appendix.html"><span class="toc-num">附录</span>补充实验与细节（A–J）</a></li>
+    </ul>
+  </nav>
+</aside>
+  <div class="page-shell">
+    <main class="article-main">
+      <h1 id="ref-sec-chat" class="section-title"><span class="sec-num">6</span> 聊天格式、推理与工具<a class="heading-link" href="#ref-sec-chat" aria-label="锚点链接">#</a></h1>
+<p>后训练后的 LFM3 模型共用同一种聊天界面。LFM3-1.7B、LFM3-VL-2B 和 LFM3-Audio-2B 采用相同的 ChatML 风格模板，以及下文所述的相同 XML 工具调用格式；LFM3-Omni-2B 则采用该模板的一个类似 ChatML 的变体。它们的区别在于推理方式：LFM3-1.7B 和 LFM3-VL-2B 默认进行推理，LFM3-Audio-2B 仅在纯文本答案预填充了一个未闭合的 <code>&lt;think&gt;</code> 块时才进行推理，而 LFM3-Omni-2B 是不进行推理的模型，其答案以一个空的 <code>&lt;think&gt;&lt;/think&gt;</code> 块开场。音频模型与全模态模型还增加了用于启动语音输出或文本与语音交错式输出的特殊 token，并通过固定的系统提示词来选择任务，例如语音识别或语音合成（第&nbsp;<a class="xref" href="audio.html#ref-sec-audio">9</a>&nbsp;节和第&nbsp;<a class="xref" href="omni.html#ref-sec-omni">10</a>&nbsp;节）。本节其余部分介绍 LFM3-1.7B 的格式，LFM3-VL-2B 与之共用这一格式。助手轮次以一个 <code>&lt;think&gt;</code> 块开场。推理可以通过预填充一个空块来关闭，不过在以推理为重的任务上，模型对这一指令的遵循一致性相对较弱。默认情况下，最近一条用户消息之前的各轮次中的推理会从上下文中移除。工具调用采用一种 XML 格式，它是 <code>qwen3_coder</code> 格式的超集。例如，对一个带一个参数的天气工具的调用如下所示：</p>
+<div class="center-block"><div class="code-card"><pre class="code-block"><code>&lt;tool_call&gt;
+&lt;function=get_weather&gt;
+&lt;parameter=city&gt;
+Paris
+&lt;/parameter&gt;
+&lt;/function&gt;
+&lt;/tool_call&gt;</code></pre></div></div>
+<p>该模板还支持 <em>延迟工具加载</em>，即延迟加载的工具结构定义不包含在系统提示词中。用户的智能体运行框架提供一个工具搜索函数，该函数从工具目录中返回相关工具的引用。该模板对这些引用进行解析，并将相应的定义插入工具响应中的 <code>&lt;additional_tools&gt;</code> 块。仅模型所请求的工具的结构定义会进入上下文，因此工具目录的规模不会使提示词或 KV 缓存随之增大。</p>
+<div class="center-block"><div class="code-card code-card-split"><div class="code-card-part"><p>工具搜索结果</p>
+<pre class="code-block"><code>[
+  {&quot;type&quot;: &quot;text&quot;, &quot;text&quot;: &quot;Found 3 matching tools:&quot;},
+  {&quot;type&quot;: &quot;tool_reference&quot;, &quot;name&quot;: &quot;$TOOL_NAME_1&quot;},
+  {&quot;type&quot;: &quot;tool_reference&quot;, &quot;name&quot;: &quot;$TOOL_NAME_2&quot;},
+  {&quot;type&quot;: &quot;tool_reference&quot;, &quot;name&quot;: &quot;$TOOL_NAME_3&quot;}
+]</code></pre></div><div class="code-card-part code-card-lower"><p>展开后的工具响应</p>
+<pre class="code-block"><code>&lt;tool_response&gt;
+Found 3 matching tools:
+&lt;additional_tools&gt;
+{&quot;name&quot;: &quot;$TOOL_NAME_1&quot;, &quot;parameters&quot;: $PARAMETER_SCHEMA_1}
+{&quot;name&quot;: &quot;$TOOL_NAME_2&quot;, &quot;parameters&quot;: $PARAMETER_SCHEMA_2}
+{&quot;name&quot;: &quot;$TOOL_NAME_3&quot;, &quot;parameters&quot;: $PARAMETER_SCHEMA_3}
+&lt;/additional_tools&gt;
+&lt;/tool_response&gt;</code></pre></div></div></div>
+      <nav class="prev-next" aria-label="章节翻页"><a class="nav-prev" href="pretraining.html"><span class="nav-dir">← 上一节</span><span>5 预训练</span></a><a class="nav-next" href="posttraining.html"><span class="nav-dir">下一节 →</span><span>7 文本模型：LFM3-1.7B</span></a></nav>
+    </main>
+  </div>
+  <div id="lightbox" role="dialog" aria-label="放大查看图片"></div>
+  <script>
+(function(){
+  const btn = document.getElementById('menu-toggle');
+  const sb = document.getElementById('toc-sidebar');
+  if (btn && sb) {
+    btn.addEventListener('click', () => sb.classList.toggle('open'));
+    document.addEventListener('click', (e) => {
+      if (sb.classList.contains('open') && !sb.contains(e.target) && e.target !== btn) {
+        sb.classList.remove('open');
+      }
+    });
+  }
+  const lb = document.getElementById('lightbox');
+  if (lb) {
+    document.querySelectorAll('img.zoomable').forEach((img) => {
+      img.addEventListener('click', () => {
+        lb.innerHTML = '';
+        const clone = document.createElement('img');
+        clone.src = img.src;
+        clone.alt = img.alt || '';
+        lb.appendChild(clone);
+        lb.classList.add('open');
+      });
+    });
+    lb.addEventListener('click', () => lb.classList.remove('open'));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') lb.classList.remove('open');
+    });
+  }
+})();
+</script>
+</body>
+</html>

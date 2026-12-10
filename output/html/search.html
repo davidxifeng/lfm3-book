@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>全文搜索 · LFM3 技术报告中文版</title>
+  <link rel="stylesheet" href="assets/katex/katex.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="mobile-bar">
+    <a class="brand-mini" href="index.html">
+      <img src="assets/images/logo_liquid.png" alt="Liquid AI">
+      <span>LFM3 技术报告</span>
+    </a>
+    <button id="menu-toggle" class="menu-btn" type="button">目录</button>
+  </header>
+  <aside id="toc-sidebar" aria-label="目录导航">
+  <div class="toc-header">
+    <a class="toc-brand" href="index.html">
+      <img src="assets/images/logo_liquid.png" alt="Liquid AI">
+      <span>LFM3 技术报告</span>
+    </a>
+    <div class="toc-tools">
+      <a class="toc-pill" href="index.html">首页</a>
+      <a class="toc-pill" href="search.html">全文搜索</a>
+      <a class="toc-pill" href="references.html">参考文献</a>
+    </div>
+  </div>
+  <nav class="toc-scroll">
+    <ul class="toc-list">
+      <li><a href="introduction.html"><span class="toc-num">1</span>引言</a></li><li><a href="design.html"><span class="toc-num">2</span>硬件在环搜索</a></li><li><a href="architecture.html"><span class="toc-num">3</span>主干网络架构</a></li><li><a href="components.html"><span class="toc-num">4</span>面向端侧设备的多模态组件</a></li><li><a href="pretraining.html"><span class="toc-num">5</span>预训练</a></li><li><a href="chat.html"><span class="toc-num">6</span>聊天格式、推理与工具</a></li><li><a href="posttraining.html"><span class="toc-num">7</span>文本模型：LFM3-1.7B</a></li><li><a href="vision.html"><span class="toc-num">8</span>视觉语言模型：LFM3-VL-2B</a></li><li><a href="audio.html"><span class="toc-num">9</span>音频模型：LFM3-Audio-2B</a></li><li><a href="omni.html"><span class="toc-num">10</span>全模态模型：LFM3-Omni-2B</a></li><li><a href="decision.html"><span class="toc-num">11</span>决策模型：d1-2B 与 d1-Omni-2B</a></li><li><a href="deployment.html"><span class="toc-num">12</span>部署格式</a></li><li><a href="specialization.html"><span class="toc-num">13</span>特化案例研究</a></li><li><a href="related.html"><span class="toc-num">14</span>相关工作</a></li><li><a href="conclusion.html"><span class="toc-num">15</span>结论</a></li><li><a href="authors.html"><span class="toc-num">16</span>作者名单</a></li><li class="toc-divider">附录与参考</li><li><a href="references.html">参考文献</a></li><li><a href="appendix.html"><span class="toc-num">附录</span>补充实验与细节（A–J）</a></li>
+    </ul>
+  </nav>
+</aside>
+  <div class="page-shell">
+    <main class="article-main">
+      <h1 id="sec-search" class="section-title">全文搜索</h1><input id="search-input" class="filter-box" type="search" placeholder="输入中文或英文关键词（如 LiquidCodec、MOPD、具身、RULER、128K）…" autofocus><div id="search-meta" class="search-meta">正在载入索引…</div><div id="search-results"></div>
+      
+    </main>
+  </div>
+  <div id="lightbox" role="dialog" aria-label="放大查看图片"></div>
+  <script>
+(function(){
+  const btn = document.getElementById('menu-toggle');
+  const sb = document.getElementById('toc-sidebar');
+  if (btn && sb) {
+    btn.addEventListener('click', () => sb.classList.toggle('open'));
+    document.addEventListener('click', (e) => {
+      if (sb.classList.contains('open') && !sb.contains(e.target) && e.target !== btn) {
+        sb.classList.remove('open');
+      }
+    });
+  }
+  const lb = document.getElementById('lightbox');
+  if (lb) {
+    document.querySelectorAll('img.zoomable').forEach((img) => {
+      img.addEventListener('click', () => {
+        lb.innerHTML = '';
+        const clone = document.createElement('img');
+        clone.src = img.src;
+        clone.alt = img.alt || '';
+        lb.appendChild(clone);
+        lb.classList.add('open');
+      });
+    });
+    lb.addEventListener('click', () => lb.classList.remove('open'));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') lb.classList.remove('open');
+    });
+  }
+})();
+
+(function(){
+  const input = document.getElementById('search-input');
+  const out = document.getElementById('search-results');
+  const meta = document.getElementById('search-meta');
+  if (!input || !out) return;
+  let index = [];
+  function esc(s){ return s.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+  function highlight(text, q){
+    if (!q) return esc(text);
+    const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig');
+    return esc(text).replace(re, m => `<mark>${m}</mark>`);
+  }
+  function run(){
+    const q = input.value.trim();
+    if (!q) {
+      meta.textContent = `共索引 ${index.length} 个章节与段落条目，输入关键词即可实时检索。`;
+      out.innerHTML = '';
+      return;
+    }
+    const ql = q.toLowerCase();
+    const hits = [];
+    for (const doc of index) {
+      const tHit = doc.title.toLowerCase().includes(ql);
+      const bPos = doc.text.toLowerCase().indexOf(ql);
+      if (tHit || bPos !== -1) {
+        let snippet = doc.text.slice(0, 180);
+        if (bPos > 60) snippet = '…' + doc.text.slice(bPos - 50, bPos + 130) + '…';
+        else if (doc.text.length > 180) snippet += '…';
+        hits.push({ doc, score: tHit ? 2 : 1, snippet });
+      }
+    }
+    hits.sort((a, b) => b.score - a.score);
+    meta.textContent = `找到 ${hits.length} 条匹配结果${hits.length > 80 ? '（仅显示前 80 条）' : ''}`;
+    out.innerHTML = hits.slice(0, 80).map(h =>
+      `<a class="search-hit" href="${esc(h.doc.url)}">` +
+      `<div class="search-hit-title">${highlight(h.doc.title, q)}</div>` +
+      `<div class="search-hit-snippet">${highlight(h.snippet, q)}</div></a>`
+    ).join('');
+  }
+  fetch('search-index.json').then(r => r.json()).then(data => {
+    index = data;
+    const params = new URLSearchParams(location.search);
+    if (params.get('q')) input.value = params.get('q');
+    run();
+  });
+  input.addEventListener('input', run);
+})();
+</script>
+</body>
+</html>

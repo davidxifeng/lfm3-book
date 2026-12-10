@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>引言 · LFM3 技术报告中文版</title>
+  <link rel="stylesheet" href="assets/katex/katex.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="mobile-bar">
+    <a class="brand-mini" href="index.html">
+      <img src="assets/images/logo_liquid.png" alt="Liquid AI">
+      <span>LFM3 技术报告</span>
+    </a>
+    <button id="menu-toggle" class="menu-btn" type="button">目录</button>
+  </header>
+  <aside id="toc-sidebar" aria-label="目录导航">
+  <div class="toc-header">
+    <a class="toc-brand" href="index.html">
+      <img src="assets/images/logo_liquid.png" alt="Liquid AI">
+      <span>LFM3 技术报告</span>
+    </a>
+    <div class="toc-tools">
+      <a class="toc-pill" href="index.html">首页</a>
+      <a class="toc-pill" href="search.html">全文搜索</a>
+      <a class="toc-pill" href="references.html">参考文献</a>
+    </div>
+  </div>
+  <nav class="toc-scroll">
+    <ul class="toc-list">
+      <li class="toc-current"><a href="introduction.html"><span class="toc-num">1</span>引言</a></li><li><a href="design.html"><span class="toc-num">2</span>硬件在环搜索</a></li><li><a href="architecture.html"><span class="toc-num">3</span>主干网络架构</a></li><li><a href="components.html"><span class="toc-num">4</span>面向端侧设备的多模态组件</a></li><li><a href="pretraining.html"><span class="toc-num">5</span>预训练</a></li><li><a href="chat.html"><span class="toc-num">6</span>聊天格式、推理与工具</a></li><li><a href="posttraining.html"><span class="toc-num">7</span>文本模型：LFM3-1.7B</a></li><li><a href="vision.html"><span class="toc-num">8</span>视觉语言模型：LFM3-VL-2B</a></li><li><a href="audio.html"><span class="toc-num">9</span>音频模型：LFM3-Audio-2B</a></li><li><a href="omni.html"><span class="toc-num">10</span>全模态模型：LFM3-Omni-2B</a></li><li><a href="decision.html"><span class="toc-num">11</span>决策模型：d1-2B 与 d1-Omni-2B</a></li><li><a href="deployment.html"><span class="toc-num">12</span>部署格式</a></li><li><a href="specialization.html"><span class="toc-num">13</span>特化案例研究</a></li><li><a href="related.html"><span class="toc-num">14</span>相关工作</a></li><li><a href="conclusion.html"><span class="toc-num">15</span>结论</a></li><li><a href="authors.html"><span class="toc-num">16</span>作者名单</a></li><li class="toc-divider">附录与参考</li><li><a href="references.html">参考文献</a></li><li><a href="appendix.html"><span class="toc-num">附录</span>补充实验与细节（A–J）</a></li>
+    </ul>
+  </nav>
+</aside>
+  <div class="page-shell">
+    <main class="article-main">
+      <h1 id="ref-sec-intro" class="section-title"><span class="sec-num">1</span> 引言<a class="heading-link" href="#ref-sec-intro" aria-label="锚点链接">#</a></h1>
+<p>端侧模型如今被要求承担的任务远不止对话。手机、笔记本电脑或机器人上的助手可能需要阅读截图、跟随视频、转写并回答口头请求，还要在循环中调用工具，同时受限于设备的内存与延迟预算，且不能将数据发送到服务器。LFM2&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-liquid2025lfm2">Liquid AI, 2025</a>)</span> 针对这一场景引入了一种极简的混合架构，由门控短卷积与分组查询注意力（GQA）组成，并通过硬件在环架构搜索选定。其多模态版本 LFM2-VL（面向图像）与 LFM2-Audio（面向实时语音到语音）将这一主干网络与成熟组件相结合：LFM2-VL 使用 SigLIP2 视觉编码器&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-tschannen2025siglip">Tschannen et al., 2025</a>)</span>，LFM2-Audio 则使用 FastConformer 音频编码器&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-rekesh2023fastconformer">Rekesh et al., 2023</a>)</span> 与 Mimi 语音编码&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-defossez2024moshi">Défossez et al., 2024</a>)</span>。在 LFM3 中，我们将硬件感知设计从主干网络扩展到这些多模态组件。</p>
+<p>多模态输入与输出带来了文本模型所没有的成本。图像必须先编码，才能生成第一个输出词元，因此编码器的计算量会直接增加首词元延迟；视频则会将这一成本乘以帧数。语音以实时方式到达，因此语音助手应当在录音的同时编码音频，并在长录音上保持有界的内存占用。口头回复的生成与解码速度必须快于实时，且与语言模型运行在同一硬件上。智能体使用对主干网络提出了进一步要求：随着工具输出与对话历史填满长上下文，主干网络必须保持高速。</p>
+<p>本报告介绍 <strong>LFM3</strong>，即第三代 Liquid 基础模型，它围绕上述需求进行设计。首批发布包括六款 2B 级模型，它们共享同一个预训练主干网络 LFM3-1.7B-Base（图&nbsp;<a class="xref" href="index.html#ref-fig-family">1</a> 与表&nbsp;<a class="xref" href="#ref-tab-family">1</a>）。文本模型 LFM3-1.7B 面向本地智能体、工具调用与结构化输出。视觉语言模型 LFM3-VL-2B 可阅读文档、图表与应用界面，跟随视频，在图像中查找物体，并为机器人提供空间推理能力。音频模型 LFM3-Audio-2B 可识别、合成与翻译语音，进行语音对话，并从口头请求中调用工具。我们首款全模态模型 LFM3-Omni-2B 在单一模型中兼具视觉与听觉，可替代由独立的语音识别、视觉语言、语言与语音合成模型组成的流水线。决策模型 d1-2B 与 d1-Omni-2B 回答类型化问题，适用于路由、内容审核、分类与信息抽取等流水线步骤。所有模型均以开放权重形式发布&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-liquid2026lfm3blog">Liquid AI, 2026e</a>)</span>。我们的主要贡献如下。</p>
+<ul class="report-list"><li><strong>整个技术栈的硬件在环设计</strong>（第&nbsp;<a class="xref" href="design.html#ref-sec-search">2</a>&nbsp;节）。LFM2 将自动化硬件在环搜索应用于其语言主干网络，并将其与现有的预训练编码器及现有的语音编解码器相结合。对于 LFM3，我们将其扩展到视觉编码器、音频编码器与语音输出路径（并行深度解码器与 LiquidCodec），并在更广泛的硬件范围上运行搜索，从手机到 GPU 与 NPU 不等。主干网络、两个编码器与编解码器的搜索均选定了门控短卷积用于大多数层，并以注意力用于其余层。</li><li><strong>面向端侧的多模态组件</strong>（第&nbsp;<a class="xref" href="components.html#ref-sec-components">4</a>&nbsp;节）。Liquid 视觉编码器（164M 参数）交错使用门控二维卷积与双向注意力，并联合编码成对的视频帧。它以 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.2</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">2.2\times</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2.2</span><span class="mord">×</span></span></span></span> 更少的 FLOPs 达到了 Qwen3.5-2B 视觉编码器的水平。因果音频编码器使主干网络能够在用户说话的同时进行预填充。对于语音输出，74M 参数的 LiquidCodec 在单个 CPU 线程上以 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>361</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">361\times</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">361</span><span class="mord">×</span></span></span></span> 与 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>87</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">87\times</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">87</span><span class="mord">×</span></span></span></span> 的实时速度进行编码与解码，一个小型深度解码器则以三次并行传递预测每一帧的 12 个编码。在与 Mimi、NanoCodec 与 X-Codec 2 的受控文本到语音（TTS）对比中，使用 LiquidCodec 词元训练的模型在全部八个测试集上均取得了最高的 UTMOSv2 分数。</li><li><strong>基于单一主干网络的原生多模态家族</strong>（第&nbsp;<a class="xref" href="vision.html#ref-sec-vision">8</a>–<a class="xref" href="decision.html#ref-sec-decision">11</a>&nbsp;节）。六款模型均构建于同一个预训练主干网络 LFM3-1.7B-Base 之上，多模态模型共享上述组件。LFM3-VL-2B 是首款可接受视频的 LFM 视觉模型，LFM3-Omni-2B 可同时理解视频与其音轨，d1 模型则在单次前向传递中回答许多类型化问题，而非生成文本。</li><li><strong>面向长上下文智能体的三混合主干网络</strong>（第&nbsp;<a class="xref" href="architecture.html#ref-sec-arch">3</a>&nbsp;节）。24 层中仅有 6 层使用全局注意力，因此 128K 词元的上下文在 16 位精度下仅需 1.6&#8201;GB 的键值（KV）缓存。</li><li><strong>训练</strong>（第&nbsp;<a class="xref" href="pretraining.html#ref-sec-pretraining">5</a>、<a class="xref" href="posttraining.html#ref-sec-posttraining">7</a>、<a class="xref" href="vision.html#ref-subsec-vl_training">8.2</a>、<a class="xref" href="audio.html#ref-subsec-audio_training">9.1</a> 与第&nbsp;<a class="xref" href="omni.html#ref-sec-omni">10</a>&nbsp;节）。预训练使用 22T 词元，并将上下文窗口扩展至 256K 词元。文本模型通过监督微调、混合多领域强化学习、来自六个专家教师模型的多领域同策略蒸馏（MOPD）&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-xiaomi2026mimov2flash">Xiaomi LLM-Core Team, 2026</a>; <a class="cite" href="references.html#cite-yang2026nemotroncascade2">Yang et al., 2026</a>)</span> 以及真实智能体运行框架中的智能体强化学习进行后训练。视觉语言模型与音频模型均从基础模型出发，各自经历中期训练阶段；全模态模型则从音频中期训练检查点继续训练，并加入视觉。随后，每个模型都在其模态上经历 SFT 与强化学习训练。视觉语言模型最后进行 MOPD，从其视觉强化学习检查点与混合强化学习文本模型蒸馏。音频模型与全模态模型将并行的强化学习分支合并为一个模型，d1 模型则增加最后一个 SFT 阶段。</li><li><strong>专业化</strong>（第&nbsp;<a class="xref" href="specialization.html#ref-sec-specialization">13</a>&nbsp;节）。我们针对工业质检与具身智能体微调 LFM3-VL-2B，在具身智能体场景中，同一主干网络同时服务于机器人工具编排、视觉语言导航与操作。</li></ul>
+<figure id="ref-tab-family" class="report-table"><div class="table-wrap"><table class="data-table"><thead><tr><th class="col-left"><strong>模型</strong></th><th class="col-center"><strong>参数量</strong></th><th class="col-left"><strong>输入</strong></th><th class="col-left"><strong>输出</strong></th><th class="col-center"><strong>上下文长度</strong></th></tr></thead><tbody><tr><td class="col-left">LFM3-1.7B-Base</td><td class="col-center">1.73B</td><td class="col-left">文本</td><td class="col-left">文本</td><td class="col-center">256K</td></tr><tr><td class="col-left">LFM3-1.7B</td><td class="col-center">1.73B</td><td class="col-left">文本</td><td class="col-left">文本、工具调用</td><td class="col-center">256K</td></tr><tr><td class="col-left">LFM3-VL-2B</td><td class="col-center">1.92B</td><td class="col-left">文本、图像、视频</td><td class="col-left">文本、工具调用</td><td class="col-center">128K</td></tr><tr><td class="col-left">LFM3-Audio-2B</td><td class="col-center">2B</td><td class="col-left">文本、音频（16&#8201;kHz）</td><td class="col-left">文本、语音（24&#8201;kHz）、工具调用</td><td class="col-center">32K</td></tr><tr><td class="col-left">LFM3-Omni-2B</td><td class="col-center">2.17B</td><td class="col-left">文本、图像、视频、音频</td><td class="col-left">文本、语音（24&#8201;kHz）、工具调用</td><td class="col-center">32K</td></tr><tr><td class="col-left">d1-2B</td><td class="col-center">1.92B</td><td class="col-left">文本/JSON、图像、视频</td><td class="col-left">带概率的类型化答案</td><td class="col-center">128K</td></tr><tr><td class="col-left">d1-Omni-2B</td><td class="col-center">2.17B</td><td class="col-left">文本/JSON、图像、视频、音频</td><td class="col-left">带概率的类型化答案</td><td class="col-center">128K</td></tr></tbody></table></div><figcaption><span class="caption-label">表 1：</span><strong>已发布的 LFM3 检查点：基础模型与六个后训练模型。</strong>参数量与上下文长度为已发布检查点的数值。LFM3-VL-2B 由 1.73B 参数的语言模型、164M 参数的视觉编码器与 25M 参数的投影器组成。</figcaption></figure>
+      <nav class="prev-next" aria-label="章节翻页"><a class="nav-prev" href="index.html"><span class="nav-dir">← 上一节</span><span>LFM3 技术报告</span></a><a class="nav-next" href="design.html"><span class="nav-dir">下一节 →</span><span>2 硬件在环搜索</span></a></nav>
+    </main>
+  </div>
+  <div id="lightbox" role="dialog" aria-label="放大查看图片"></div>
+  <script>
+(function(){
+  const btn = document.getElementById('menu-toggle');
+  const sb = document.getElementById('toc-sidebar');
+  if (btn && sb) {
+    btn.addEventListener('click', () => sb.classList.toggle('open'));
+    document.addEventListener('click', (e) => {
+      if (sb.classList.contains('open') && !sb.contains(e.target) && e.target !== btn) {
+        sb.classList.remove('open');
+      }
+    });
+  }
+  const lb = document.getElementById('lightbox');
+  if (lb) {
+    document.querySelectorAll('img.zoomable').forEach((img) => {
+      img.addEventListener('click', () => {
+        lb.innerHTML = '';
+        const clone = document.createElement('img');
+        clone.src = img.src;
+        clone.alt = img.alt || '';
+        lb.appendChild(clone);
+        lb.classList.add('open');
+      });
+    });
+    lb.addEventListener('click', () => lb.classList.remove('open'));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') lb.classList.remove('open');
+    });
+  }
+})();
+</script>
+</body>
+</html>

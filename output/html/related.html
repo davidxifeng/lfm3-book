@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>相关工作 · LFM3 技术报告中文版</title>
+  <link rel="stylesheet" href="assets/katex/katex.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="mobile-bar">
+    <a class="brand-mini" href="index.html">
+      <img src="assets/images/logo_liquid.png" alt="Liquid AI">
+      <span>LFM3 技术报告</span>
+    </a>
+    <button id="menu-toggle" class="menu-btn" type="button">目录</button>
+  </header>
+  <aside id="toc-sidebar" aria-label="目录导航">
+  <div class="toc-header">
+    <a class="toc-brand" href="index.html">
+      <img src="assets/images/logo_liquid.png" alt="Liquid AI">
+      <span>LFM3 技术报告</span>
+    </a>
+    <div class="toc-tools">
+      <a class="toc-pill" href="index.html">首页</a>
+      <a class="toc-pill" href="search.html">全文搜索</a>
+      <a class="toc-pill" href="references.html">参考文献</a>
+    </div>
+  </div>
+  <nav class="toc-scroll">
+    <ul class="toc-list">
+      <li><a href="introduction.html"><span class="toc-num">1</span>引言</a></li><li><a href="design.html"><span class="toc-num">2</span>硬件在环搜索</a></li><li><a href="architecture.html"><span class="toc-num">3</span>主干网络架构</a></li><li><a href="components.html"><span class="toc-num">4</span>面向端侧设备的多模态组件</a></li><li><a href="pretraining.html"><span class="toc-num">5</span>预训练</a></li><li><a href="chat.html"><span class="toc-num">6</span>聊天格式、推理与工具</a></li><li><a href="posttraining.html"><span class="toc-num">7</span>文本模型：LFM3-1.7B</a></li><li><a href="vision.html"><span class="toc-num">8</span>视觉语言模型：LFM3-VL-2B</a></li><li><a href="audio.html"><span class="toc-num">9</span>音频模型：LFM3-Audio-2B</a></li><li><a href="omni.html"><span class="toc-num">10</span>全模态模型：LFM3-Omni-2B</a></li><li><a href="decision.html"><span class="toc-num">11</span>决策模型：d1-2B 与 d1-Omni-2B</a></li><li><a href="deployment.html"><span class="toc-num">12</span>部署格式</a></li><li><a href="specialization.html"><span class="toc-num">13</span>特化案例研究</a></li><li class="toc-current"><a href="related.html"><span class="toc-num">14</span>相关工作</a></li><li><a href="conclusion.html"><span class="toc-num">15</span>结论</a></li><li><a href="authors.html"><span class="toc-num">16</span>作者名单</a></li><li class="toc-divider">附录与参考</li><li><a href="references.html">参考文献</a></li><li><a href="appendix.html"><span class="toc-num">附录</span>补充实验与细节（A–J）</a></li>
+    </ul>
+  </nav>
+</aside>
+  <div class="page-shell">
+    <main class="article-main">
+      <h1 id="ref-sec-related" class="section-title"><span class="sec-num">14</span> 相关工作<a class="heading-link" href="#ref-sec-related" aria-label="锚点链接">#</a></h1>
+<p><strong class="para-lead">小型开放模型。</strong> Qwen3&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-yang2025qwen3">Yang et al., 2025a</a>)</span>与 Qwen3.5&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-qwen2026qwen35">Qwen Team, 2026</a>)</span>、Gemma 3&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-team2025gemma">Gemma Team et al., 2025</a>)</span>与 Gemma 4&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-gemma2026gemma4">Google DeepMind, 2026</a>)</span>、SmolLM3&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-bakouch2025smollm3">Bakouch et al., 2025</a>)</span>以及 Granite 4.0&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-granite2025">IBM Research, 2025</a>)</span>等通用模型系列首先追求广泛的能力，并将小型检查点作为更大模型系列的一部分发布。Gemma 4 在这方面是一个部分例外：其 E2B 与 E4B 模型为端侧效率加入了逐层嵌入，并可接受文本、图像与音频输入。Qwen 全模态模型&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-xu2025qwen25omni">Xu et al., 2025</a>)</span>同样可处理多种模态，包括语音输出。与此不同，继 LFM2&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-liquid2025lfm2">Liquid AI, 2025</a>)</span>之后，LFM3 从一开始即面向端侧使用而设计，其主干网络与每一个多模态组件均由硬件在环搜索选定（第&nbsp;<a class="xref" href="design.html#ref-sec-search">2</a>&nbsp;节）。与仅输出文本的 Gemma 4 端侧模型不同，LFM3-Audio-2B 与 LFM3-Omni-2B 还能生成语音，且 LFM3-Omni-2B 以 2.2B 参数实现这一点，而最小的 Qwen2.5-Omni 则需 6B 参数。</p>
+<p><strong class="para-lead">混合架构。</strong> 许多高效语言模型将廉价的序列算子与少数注意力层交错使用&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-lieber2024jamba">Lieber et al., 2024</a>; <a class="cite" href="references.html#cite-waleffe2024empirical">Waleffe et al., 2024</a>; <a class="cite" href="references.html#cite-ren2025samba">Ren et al., 2025</a>; <a class="cite" href="references.html#cite-chen2025minimax">Chen et al., 2025a</a>; <a class="cite" href="references.html#cite-team2025kimi">Kimi Team et al., 2025</a>; <a class="cite" href="references.html#cite-blakeman2025nemotron">Blakeman et al., 2025</a>)</span>。LFM2&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-liquid2025lfm2">Liquid AI, 2025</a>)</span>发现，在端侧预算下，门控短卷积配合少量分组查询注意力层即已足够。LFM3 则加入滑动窗口注意力作为第三种算子。Longformer&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-beltagy2020longformer">Beltagy et al., 2020</a>)</span>与 Mistral 7B&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-jiang2023mistral">Jiang et al., 2023</a>)</span>使用过滑动窗口注意力，此后交错使用滑动窗口与全局注意力层已成为常见做法，例如 Gemma 2、3 与 4&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-team2024gemma2">Gemma Team, 2024</a>; <a class="cite" href="references.html#cite-team2025gemma">Gemma Team et al., 2025</a>; <a class="cite" href="references.html#cite-gemma2026gemma4">Google DeepMind, 2026</a>)</span>、gpt-oss&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-openai2025gptoss">OpenAI, 2025</a>)</span>，以及按 5:1 比例使用的 MiMo-V2-Flash&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-xiaomi2026mimov2flash">Xiaomi LLM-Core Team, 2026</a>)</span>。Samba&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-ren2025samba">Ren et al., 2025</a>)</span>将滑动窗口注意力与状态空间层相结合，且不使用全局注意力。</p>
+<p><strong class="para-lead">后训练。</strong> 近期的模型将监督微调与基于可验证奖励的强化学习&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-shao2024deepseekmath">Shao et al., 2024</a>)</span>以及同策略蒸馏&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-agarwal2024policy">Agarwal et al., 2024</a>; <a class="cite" href="references.html#cite-gu2024minillm">Gu et al., 2024</a>)</span>相结合。Qwen3 先以离策略蒸馏、再以同策略蒸馏的方式，用更大的教师模型训练其小型模型&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-yang2025qwen3">Yang et al., 2025a</a>)</span>。MiMo-V2-Flash&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-xiaomi2026mimov2flash">Xiaomi LLM-Core Team, 2026</a>)</span>引入了多教师同策略蒸馏，即将以强化学习训练的领域专家教师蒸馏回单个学生模型；而 Nemotron-Cascade 2&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-yang2026nemotroncascade2">Yang et al., 2026</a>)</span>则引入了多领域同策略蒸馏，从每个领域最强的中间检查点进行蒸馏。LFM3 在 2B 规模上应用了同一思路，以六个由混合强化学习检查点训练而成的专家教师模型为师。</p>
+<p><strong class="para-lead">多模态组件。</strong> 原生分辨率的视觉编码沿用了 NaViT&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-dehghani2023patch">Dehghani et al., 2023b</a>)</span>与 Qwen2-VL&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-wang2024qwen2">Wang et al., 2024c</a>)</span>的做法，我们还采用了 Qwen2-VL 将两帧在时间上拼接的做法。早期的 LFM 视觉模型使用 SigLIP2&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-tschannen2025siglip">Tschannen et al., 2025</a>)</span>这一 ViT 架构，LFM2-Audio 则使用了 FastConformer 编码器&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-rekesh2023fastconformer">Rekesh et al., 2023</a>)</span>。与 SigLIP2 不同，Liquid 视觉编码器以门控二维卷积替代了大多数注意力层。对于语音而言，LiquidCodec 建立在神经音频编解码器&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-zeghidour2021soundstream">Zeghidour et al., 2021</a>; <a class="cite" href="references.html#cite-defossez2023high">Défossez et al., 2023</a>)</span>与频域合成&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-siuzdak2023vocos">Siuzdak, 2024</a>)</span>之上，并使用分组有限标量量化&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-mentzer2024fsq">Mentzer et al., 2024</a>; <a class="cite" href="references.html#cite-liao2024fishspeech">Liao et al., 2024</a>)</span>而非残差量化。NanoCodec&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-casanova2025nanocodec">Casanova et al., 2025</a>)</span>同样以有限标量量化追求 12.5&#8201;Hz 的帧率，而 X-Codec 2&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-ye2025llasa">Ye et al., 2025</a>)</span>则使用单个大型码本。LFM3-Audio-2B 与 LFM3-Omni-2B 的深度解码器以 MaskGIT&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-chang2022maskgit">Chang et al., 2022</a>)</span>的方式并行预测一帧的全部码本，正如近期的 MaskGIT 式语音生成局部 Transformer&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-fejgin2026framestacked">Fejgin et al., 2026</a>)</span>所采用的那样；此前的语音文本模型则使用自回归深度 Transformer&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-lee2022depthformer">Lee et al., 2022</a>; <a class="cite" href="references.html#cite-defossez2024moshi">Défossez et al., 2024</a>)</span>。</p>
+      <nav class="prev-next" aria-label="章节翻页"><a class="nav-prev" href="specialization.html"><span class="nav-dir">← 上一节</span><span>13 特化案例研究</span></a><a class="nav-next" href="conclusion.html"><span class="nav-dir">下一节 →</span><span>15 结论</span></a></nav>
+    </main>
+  </div>
+  <div id="lightbox" role="dialog" aria-label="放大查看图片"></div>
+  <script>
+(function(){
+  const btn = document.getElementById('menu-toggle');
+  const sb = document.getElementById('toc-sidebar');
+  if (btn && sb) {
+    btn.addEventListener('click', () => sb.classList.toggle('open'));
+    document.addEventListener('click', (e) => {
+      if (sb.classList.contains('open') && !sb.contains(e.target) && e.target !== btn) {
+        sb.classList.remove('open');
+      }
+    });
+  }
+  const lb = document.getElementById('lightbox');
+  if (lb) {
+    document.querySelectorAll('img.zoomable').forEach((img) => {
+      img.addEventListener('click', () => {
+        lb.innerHTML = '';
+        const clone = document.createElement('img');
+        clone.src = img.src;
+        clone.alt = img.alt || '';
+        lb.appendChild(clone);
+        lb.classList.add('open');
+      });
+    });
+    lb.addEventListener('click', () => lb.classList.remove('open'));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') lb.classList.remove('open');
+    });
+  }
+})();
+</script>
+</body>
+</html>

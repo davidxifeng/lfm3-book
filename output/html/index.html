@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LFM3 技术报告中文版</title>
+  <link rel="stylesheet" href="assets/katex/katex.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="mobile-bar">
+    <a class="brand-mini" href="index.html">
+      <img src="assets/images/logo_liquid.png" alt="Liquid AI">
+      <span>LFM3 技术报告</span>
+    </a>
+    <button id="menu-toggle" class="menu-btn" type="button">目录</button>
+  </header>
+  <aside id="toc-sidebar" aria-label="目录导航">
+  <div class="toc-header">
+    <a class="toc-brand" href="index.html">
+      <img src="assets/images/logo_liquid.png" alt="Liquid AI">
+      <span>LFM3 技术报告</span>
+    </a>
+    <div class="toc-tools">
+      <a class="toc-pill" href="index.html">首页</a>
+      <a class="toc-pill" href="search.html">全文搜索</a>
+      <a class="toc-pill" href="references.html">参考文献</a>
+    </div>
+  </div>
+  <nav class="toc-scroll">
+    <ul class="toc-list">
+      <li><a href="introduction.html"><span class="toc-num">1</span>引言</a></li><li><a href="design.html"><span class="toc-num">2</span>硬件在环搜索</a></li><li><a href="architecture.html"><span class="toc-num">3</span>主干网络架构</a></li><li><a href="components.html"><span class="toc-num">4</span>面向端侧设备的多模态组件</a></li><li><a href="pretraining.html"><span class="toc-num">5</span>预训练</a></li><li><a href="chat.html"><span class="toc-num">6</span>聊天格式、推理与工具</a></li><li><a href="posttraining.html"><span class="toc-num">7</span>文本模型：LFM3-1.7B</a></li><li><a href="vision.html"><span class="toc-num">8</span>视觉语言模型：LFM3-VL-2B</a></li><li><a href="audio.html"><span class="toc-num">9</span>音频模型：LFM3-Audio-2B</a></li><li><a href="omni.html"><span class="toc-num">10</span>全模态模型：LFM3-Omni-2B</a></li><li><a href="decision.html"><span class="toc-num">11</span>决策模型：d1-2B 与 d1-Omni-2B</a></li><li><a href="deployment.html"><span class="toc-num">12</span>部署格式</a></li><li><a href="specialization.html"><span class="toc-num">13</span>特化案例研究</a></li><li><a href="related.html"><span class="toc-num">14</span>相关工作</a></li><li><a href="conclusion.html"><span class="toc-num">15</span>结论</a></li><li><a href="authors.html"><span class="toc-num">16</span>作者名单</a></li><li class="toc-divider">附录与参考</li><li><a href="references.html">参考文献</a></li><li><a href="appendix.html"><span class="toc-num">附录</span>补充实验与细节（A–J）</a></li>
+    </ul>
+  </nav>
+</aside>
+  <div class="page-shell">
+    <main class="article-main">
+      
+<header class="report-hero">
+  <div class="hero-kicker">
+    <img src="assets/images/logo_liquid.png" alt="Liquid AI">
+    <span>Liquid Foundation Models · 第三代原生多模态技术报告</span>
+  </div>
+  <h1>LFM3 技术报告（中文版）</h1>
+  <p class="hero-subtitle">Liquid AI 团队 · 完整中文译本（<a href="authors.html">查看全部 61 位贡献者</a>）</p>
+  <div class="hero-links">
+    <a class="hf-badge" href="https://huggingface.co/collections/LiquidAI/lfm3" target="_blank" rel="noopener">
+      <img src="assets/images/logo_hf.png" alt="Hugging Face">
+      <span>Hugging Face 模型合集</span>
+    </a>
+    <a class="hf-badge" href="introduction.html">开始阅读正文 →</a>
+    <a class="hf-badge" href="search.html">全文检索</a>
+  </div>
+</header>
+<section class="abstract-box">
+  <div class="abstract-title">摘要 / ABSTRACT</div>
+  <p>我们推出第三代 Liquid 基础模型（Liquid Foundation Models）——LFM3，这是一套面向手机、笔记本电脑、机器人及其他端侧设备设计的原生多模态模型家族。首个发布版本包含六个 2B 量级模型，均构建于同一个预训练主干网络之上，分别面向本地智能体、视觉、语音、联合音视频理解以及流水线中的快速决策任务。我们采用自动化硬件在环搜索方法，协同设计了主干网络与三个全新的多模态组件：Liquid 视觉编码器以降低 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2.2</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">2.2\times</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2.2</span><span class="mord">×</span></span></span></span> 的计算量达到与 Qwen3.5-2B 视觉编码器相当的精度；因果音频编码器可在用户仍在说话时实时处理语音；LiquidCodec 语音编解码器在单 CPU 线程上实现了 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>87</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">87\times</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">87</span><span class="mord">×</span></span></span></span> 实时速率的解码。主干网络将门控短卷积与滑动窗口注意力及全局注意力相结合，因此仅有四分之一的层需要维护随上下文增长的缓存。该主干网络在 22T 个 token 上完成预训练，并将上下文窗口扩展至 256K 个 token。文本模型在涵盖智能体、工具使用、编程、指令遵循、知识与长上下文的 29 项基准评分上平均取得 49.4 分，高于 Qwen3.5-9B 的 47.2 分。视觉语言模型在 62 项视觉基准测试中平均取得 71.4 分，介于 Gemini 3.5 Flash Lite（70.0 分）与 GPT-5.6 Luna（73.4 分）之间。音频模型支持 18 种语言的语音识别、语音合成与语音翻译，在涵盖全部九种语言评测的模型中取得最低的多语言错误率（九种语言平均 6.03），并在参与语音合成评测的模型中取得最高的 UTMOSv2 自然度评分（3.83）。全模态模型在 Daily-Omni 音视频基准测试中领先参数量更大的 Qwen2.5-Omni-7B 达 8.8 个百分点。所有模型均以开放权重形式发布。</p>
+  <div class="abstract-meta">
+    <span><strong>发布日期：</strong>2026 年 11 月 30 日</span>
+    <span><strong>联系邮箱：</strong><a href="mailto:mathias@liquid.ai"><code>mathias@liquid.ai</code></a></span>
+  </div>
+</section>
+<figure id="ref-fig-family" class="report-figure"><div class="fig-media"><img class="fig-svg zoomable" src="assets/svg/fig_family.svg" alt="LFM3 模型家族及其后训练路径。所有模型共享 LFM3-1.7B-Base 主干网络，LFM3-Omni-2B 从音频中期训练检查点出发。VL、Omni 与两个 d1 模型均使用 Liquid 视觉编码器，Audio、Omni 与 d1-Omni 使用因果音频编码器，Audio 与 Omni 则使用 LiquidCo"></div><figcaption><span class="caption-label">图 1：</span><strong>LFM3 模型家族及其后训练路径。</strong>所有模型共享 LFM3-1.7B-Base 主干网络，LFM3-Omni-2B 从音频中期训练检查点出发。VL、Omni 与两个 d1 模型均使用 Liquid 视觉编码器，Audio、Omni 与 d1-Omni 使用因果音频编码器，Audio 与 Omni 则使用 LiquidCodec 进行语音输出。</figcaption></figure>
+<h2 class="subsection-title" id="sec-toc">报告目录</h2>
+<div class="chapter-grid"><a class="chapter-card" href="introduction.html"><div class="chapter-card-num">第 1 节</div><div class="chapter-card-title">引言</div></a><a class="chapter-card" href="design.html"><div class="chapter-card-num">第 2 节</div><div class="chapter-card-title">硬件在环搜索</div></a><a class="chapter-card" href="architecture.html"><div class="chapter-card-num">第 3 节</div><div class="chapter-card-title">主干网络架构</div></a><a class="chapter-card" href="components.html"><div class="chapter-card-num">第 4 节</div><div class="chapter-card-title">面向端侧设备的多模态组件</div></a><a class="chapter-card" href="pretraining.html"><div class="chapter-card-num">第 5 节</div><div class="chapter-card-title">预训练</div></a><a class="chapter-card" href="chat.html"><div class="chapter-card-num">第 6 节</div><div class="chapter-card-title">聊天格式、推理与工具</div></a><a class="chapter-card" href="posttraining.html"><div class="chapter-card-num">第 7 节</div><div class="chapter-card-title">文本模型：LFM3-1.7B</div></a><a class="chapter-card" href="vision.html"><div class="chapter-card-num">第 8 节</div><div class="chapter-card-title">视觉语言模型：LFM3-VL-2B</div></a><a class="chapter-card" href="audio.html"><div class="chapter-card-num">第 9 节</div><div class="chapter-card-title">音频模型：LFM3-Audio-2B</div></a><a class="chapter-card" href="omni.html"><div class="chapter-card-num">第 10 节</div><div class="chapter-card-title">全模态模型：LFM3-Omni-2B</div></a><a class="chapter-card" href="decision.html"><div class="chapter-card-num">第 11 节</div><div class="chapter-card-title">决策模型：d1-2B 与 d1-Omni-2B</div></a><a class="chapter-card" href="deployment.html"><div class="chapter-card-num">第 12 节</div><div class="chapter-card-title">部署格式</div></a><a class="chapter-card" href="specialization.html"><div class="chapter-card-num">第 13 节</div><div class="chapter-card-title">特化案例研究</div></a><a class="chapter-card" href="related.html"><div class="chapter-card-num">第 14 节</div><div class="chapter-card-title">相关工作</div></a><a class="chapter-card" href="conclusion.html"><div class="chapter-card-num">第 15 节</div><div class="chapter-card-title">结论</div></a><a class="chapter-card" href="authors.html"><div class="chapter-card-num">第 16 节</div><div class="chapter-card-title">作者名单</div></a><a class="chapter-card" href="references.html"><div class="chapter-card-num">参考</div><div class="chapter-card-title">参考文献</div></a><a class="chapter-card" href="appendix.html"><div class="chapter-card-num">附录</div><div class="chapter-card-title">补充实验与细节（A–J）</div></a></div>
+
+      <nav class="prev-next" aria-label="章节翻页"><a class="nav-next" href="introduction.html"><span class="nav-dir">下一节 →</span><span>1 引言</span></a></nav>
+    </main>
+  </div>
+  <div id="lightbox" role="dialog" aria-label="放大查看图片"></div>
+  <script>
+(function(){
+  const btn = document.getElementById('menu-toggle');
+  const sb = document.getElementById('toc-sidebar');
+  if (btn && sb) {
+    btn.addEventListener('click', () => sb.classList.toggle('open'));
+    document.addEventListener('click', (e) => {
+      if (sb.classList.contains('open') && !sb.contains(e.target) && e.target !== btn) {
+        sb.classList.remove('open');
+      }
+    });
+  }
+  const lb = document.getElementById('lightbox');
+  if (lb) {
+    document.querySelectorAll('img.zoomable').forEach((img) => {
+      img.addEventListener('click', () => {
+        lb.innerHTML = '';
+        const clone = document.createElement('img');
+        clone.src = img.src;
+        clone.alt = img.alt || '';
+        lb.appendChild(clone);
+        lb.classList.add('open');
+      });
+    });
+    lb.addEventListener('click', () => lb.classList.remove('open'));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') lb.classList.remove('open');
+    });
+  }
+})();
+</script>
+</body>
+</html>

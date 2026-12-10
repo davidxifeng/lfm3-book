@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>硬件在环搜索 · LFM3 技术报告中文版</title>
+  <link rel="stylesheet" href="assets/katex/katex.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="mobile-bar">
+    <a class="brand-mini" href="index.html">
+      <img src="assets/images/logo_liquid.png" alt="Liquid AI">
+      <span>LFM3 技术报告</span>
+    </a>
+    <button id="menu-toggle" class="menu-btn" type="button">目录</button>
+  </header>
+  <aside id="toc-sidebar" aria-label="目录导航">
+  <div class="toc-header">
+    <a class="toc-brand" href="index.html">
+      <img src="assets/images/logo_liquid.png" alt="Liquid AI">
+      <span>LFM3 技术报告</span>
+    </a>
+    <div class="toc-tools">
+      <a class="toc-pill" href="index.html">首页</a>
+      <a class="toc-pill" href="search.html">全文搜索</a>
+      <a class="toc-pill" href="references.html">参考文献</a>
+    </div>
+  </div>
+  <nav class="toc-scroll">
+    <ul class="toc-list">
+      <li><a href="introduction.html"><span class="toc-num">1</span>引言</a></li><li class="toc-current"><a href="design.html"><span class="toc-num">2</span>硬件在环搜索</a></li><li><a href="architecture.html"><span class="toc-num">3</span>主干网络架构</a></li><li><a href="components.html"><span class="toc-num">4</span>面向端侧设备的多模态组件</a></li><li><a href="pretraining.html"><span class="toc-num">5</span>预训练</a></li><li><a href="chat.html"><span class="toc-num">6</span>聊天格式、推理与工具</a></li><li><a href="posttraining.html"><span class="toc-num">7</span>文本模型：LFM3-1.7B</a></li><li><a href="vision.html"><span class="toc-num">8</span>视觉语言模型：LFM3-VL-2B</a></li><li><a href="audio.html"><span class="toc-num">9</span>音频模型：LFM3-Audio-2B</a></li><li><a href="omni.html"><span class="toc-num">10</span>全模态模型：LFM3-Omni-2B</a></li><li><a href="decision.html"><span class="toc-num">11</span>决策模型：d1-2B 与 d1-Omni-2B</a></li><li><a href="deployment.html"><span class="toc-num">12</span>部署格式</a></li><li><a href="specialization.html"><span class="toc-num">13</span>特化案例研究</a></li><li><a href="related.html"><span class="toc-num">14</span>相关工作</a></li><li><a href="conclusion.html"><span class="toc-num">15</span>结论</a></li><li><a href="authors.html"><span class="toc-num">16</span>作者名单</a></li><li class="toc-divider">附录与参考</li><li><a href="references.html">参考文献</a></li><li><a href="appendix.html"><span class="toc-num">附录</span>补充实验与细节（A–J）</a></li>
+    </ul>
+  </nav>
+</aside>
+  <div class="page-shell">
+    <main class="article-main">
+      <span id="ref-subsec-search" class="label-anchor"></span><h1 id="ref-sec-search" class="section-title"><span class="sec-num">2</span> 硬件在环搜索<a class="heading-link" href="#ref-sec-search" aria-label="锚点链接">#</a></h1>
+<p>LFM2 通过自动化硬件在环搜索进行设计&nbsp;<span class="cite-group">(<a class="cite" href="references.html#cite-liquid2025lfm2">Liquid AI, 2025</a>)</span>。该搜索先将每个候选架构编译到部署时使用的运行时，并在目标设备上测量其速度与峰值内存。超出速度或内存预算的候选方案会被淘汰。剩余候选方案在代理规模上进行训练，在下游任务上进行评测，并按质量、速度与内存之间的权衡进行比较。这一过程迭代进行，每一轮的最佳候选都会为下一轮提供参考。对于 LFM2，该搜索应用于语言主干网络，多模态模型则将主干网络与成熟的预训练组件相结合。对于 LFM3，我们将搜索应用于在设备上运行的技术栈的每个部分：语言主干网络、视觉编码器、音频编码器，以及由并行深度解码器与 LiquidCodec 语音编解码器组成的语音输出路径。</p>
+<p><strong class="para-lead">目标。</strong> 主干网络的目标工作负载已从短中等长度的助手对话转向智能体，后者需要以参数计更高的能力，以及在填满工具输出、检索文档与多轮轨迹的长上下文上的快速推理。对于多模态组件，主要成本包括首词元延迟路径上的编码器计算量、每个组件为主干网络上下文增加的词元数、流式音频上的延迟与内存，以及快于实时的语音解码（第&nbsp;<a class="xref" href="components.html#ref-sec-components">4</a>&nbsp;节）。</p>
+<p><strong class="para-lead">硬件覆盖。</strong> LFM2 搜索在一部手机与一台笔记本电脑的 CPU 上测量候选方案。对于 LFM3，该搜索在 14 种设备与后端组合上测量候选方案，包括两部手机（Samsung Galaxy S26 Ultra 与 OnePlus 15）、Raspberry Pi 5、两台笔记本电脑（Apple M4 Max 与 AMD Ryzen AI）、Arm 与 x86 云 CPU、GPU，以及 Qualcomm Hexagon NPU。在硬件加速器参与的情况下，某一运算符若在一个后端上很快，但在另一个后端上支持不佳，就会受到惩罚。</p>
+<p><strong class="para-lead">搜索目标。</strong> 表&nbsp;<a class="xref" href="#ref-tab-search">2</a> 列出了四个搜索目标及所选定的设计。尽管每个目标都有各自的输入与约束，主干网络、两个编码器与编解码器的搜索最终都得出相同的模式：大多数层使用门控短卷积，少数注意力层用于更长距离的上下文。深度解码器仅在单个帧的 12 个编码之间进行注意力计算，因此使用不含卷积的注意力层。第&nbsp;<a class="xref" href="architecture.html#ref-sec-arch">3</a>&nbsp;节与第&nbsp;<a class="xref" href="components.html#ref-sec-components">4</a>&nbsp;节详细介绍了所选定的设计。</p>
+<figure id="ref-tab-search" class="report-table"><div class="table-wrap"><table class="data-table"><thead><tr><th class="col-left"><strong>搜索目标</strong></th><th class="col-left"><strong>使用模型</strong></th><th class="col-left"><strong>所选设计</strong></th></tr></thead><tbody><tr><td class="col-left">语言主干网络（§<a class="xref" href="architecture.html#ref-sec-arch">3</a>）</td><td class="col-left">所有模型</td><td class="col-left">24 层：13 层门控短卷积（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi><mo lspace="0em" rspace="0em">=</mo><mn>7</mn></mrow><annotation encoding="application/x-tex">k{=}7</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mord"><span class="mrel">=</span></span><span class="mord">7</span></span></span></span>）、5 层滑动窗口 GQA（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>W</mi><mo lspace="0em" rspace="0em">=</mo><mn>256</mn></mrow><annotation encoding="application/x-tex">W{=}256</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">W</span><span class="mord"><span class="mrel">=</span></span><span class="mord">256</span></span></span></span>）、6 层带部分 RoPE 的全局 GQA、逐头输出门控、夹心归一化</td></tr><tr><td class="col-left">视觉编码器（§<a class="xref" href="components.html#ref-subsec-venc">4.1</a>）</td><td class="col-left">VL、Omni 与 d1 模型</td><td class="col-left">14 层：8 层门控深度可分离二维卷积（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3</mn><mo>×</mo><mn>3</mn></mrow><annotation encoding="application/x-tex">3\times3</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">3</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">3</span></span></span></span>）、6 层带二维 RoPE 的双向 GQA、对帧对的联合嵌入、164M 参数</td></tr><tr><td class="col-left">音频编码器（§<a class="xref" href="components.html#ref-subsec-aenc">4.2</a>）</td><td class="col-left">Audio、Omni 与 d1-Omni</td><td class="col-left">步幅为 8 的卷积下采样器与 17 层：10 层门控短卷积（<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi><mo lspace="0em" rspace="0em">=</mo><mn>3</mn></mrow><annotation encoding="application/x-tex">k{=}3</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mord"><span class="mrel">=</span></span><span class="mord">3</span></span></span></span>）、7 层窗口为 2.56&#8201;s 的因果注意力层</td></tr><tr><td class="col-left">语音输出（§§<a class="xref" href="components.html#ref-subsec-speechgen">4.3</a>–<a class="xref" href="components.html#ref-subsec-depth">4.4</a>）</td><td class="col-left">Audio 与 Omni</td><td class="col-left">LiquidCodec：对称因果编码器与解码器，各含 8 层 LFM3 结构（5 层门控短卷积、3 层注意力层）、12.5&#8201;Hz 下 12 个分组 FSQ 码本、74M 参数；并行深度解码器含 3 层双向层，以三次传递填补一帧的 12 个编码</td></tr></tbody></table></div><figcaption><span class="caption-label">表 2：</span><strong>LFM3 中的硬件在环搜索目标</strong>及为每个目标所选定的设计。</figcaption></figure>
+      <nav class="prev-next" aria-label="章节翻页"><a class="nav-prev" href="introduction.html"><span class="nav-dir">← 上一节</span><span>1 引言</span></a><a class="nav-next" href="architecture.html"><span class="nav-dir">下一节 →</span><span>3 主干网络架构</span></a></nav>
+    </main>
+  </div>
+  <div id="lightbox" role="dialog" aria-label="放大查看图片"></div>
+  <script>
+(function(){
+  const btn = document.getElementById('menu-toggle');
+  const sb = document.getElementById('toc-sidebar');
+  if (btn && sb) {
+    btn.addEventListener('click', () => sb.classList.toggle('open'));
+    document.addEventListener('click', (e) => {
+      if (sb.classList.contains('open') && !sb.contains(e.target) && e.target !== btn) {
+        sb.classList.remove('open');
+      }
+    });
+  }
+  const lb = document.getElementById('lightbox');
+  if (lb) {
+    document.querySelectorAll('img.zoomable').forEach((img) => {
+      img.addEventListener('click', () => {
+        lb.innerHTML = '';
+        const clone = document.createElement('img');
+        clone.src = img.src;
+        clone.alt = img.alt || '';
+        lb.appendChild(clone);
+        lb.classList.add('open');
+      });
+    });
+    lb.addEventListener('click', () => lb.classList.remove('open'));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') lb.classList.remove('open');
+    });
+  }
+})();
+</script>
+</body>
+</html>
