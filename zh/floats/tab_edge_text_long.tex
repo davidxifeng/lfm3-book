@@ -1,0 +1,8 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\resizebox{\linewidth}{!}{\input{zh/tables/edge_text_long}}
+\caption{\textbf{\lfmtext{} 在 128K 上下文下的端侧推理}，使用 \texttt{llama.cpp}（Q4\_0 权重，131,072 词元提示，批大小为 1，生成 100 个词元，GPU 卸载），设备与构建版本见表~\ref{tab:edge_text}。预填充与解码速度单位为词元/秒，峰值内存单位为 GB。\textit{killed}：应用在运行期间被终止（信号 9），因此未记录数值。最后一行给出 \lfmtext{} 相对最优基线的优势，计算方法见表~\ref{tab:edge_text}。}
+\label{tab:edge_text_long}
+\end{table}

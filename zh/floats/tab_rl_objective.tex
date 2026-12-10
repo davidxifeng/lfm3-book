@@ -1,0 +1,26 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xcc@{}}
+\toprule
+\textbf{符号} & \textbf{组成部分} & \textbf{混合强化学习} & \textbf{智能体强化学习} \\
+\midrule
+$s$ & 优势尺度 & 1 & std \\
+$\operatorname{Agg}$ & 词元聚合 & seq-mean & seq-mean \\
+$\epsilon_{\mathrm{low}}$，$\epsilon_{\mathrm{high}}$ & 比率的裁剪范围 & -- & 0.2，0.2 \\
+$c$ & 负优势的双重裁剪 & -- & 3 \\
+$C$ & 重要性权重的截断 & 2 & 2 \\
+$\beta_{\mathrm{KL}}$ & 至起始检查点的 KL 惩罚 & $2\times10^{-4}$ & 0 \\
+$\lambda$，$L_c$ & 超长惩罚 & 0.1，4,096 & 无 \\
+$\alpha_{\mathrm{len}}$ & 长度奖励 & 0 $\to$ 0.02 & 无 \\
+$R$ & 任务奖励 & 逐任务验证器 & 回合结果 \\
+\midrule
+$G$ & 每个提示词的响应数 & 16 & 8 \\
+& 每步提示词数 & 256 & 320 \\
+& 学习率 & $4\times10^{-6}$ & $2\times10^{-6}$ \\
+\bottomrule
+\end{tabularx}
+\caption{\textbf{各强化学习阶段中强化学习目标的组成部分（式~\ref{eq:rl_objective}）。}seq-mean 即 seq-mean-token-mean。尺度 $s$ 为 1 表示不对优势除以该组的标准差，$\beta_{\mathrm{KL}} = 0$ 表示无 KL 惩罚。专家教师模型采用各自的设置。}
+\label{tab:rl_objective}
+\end{table}

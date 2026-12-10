@@ -1,0 +1,33 @@
+\begin{tabular}{l l c c c}
+\toprule
+\textbf{分组} & \textbf{得分} & \textbf{专家模型} & \textbf{专家得分} & \textbf{LFM3-Omni-2B} \\
+\midrule
+文本 & IFEval & LFM3-1.7B & 96.7 & 82.1 \\
+ & GSM8K & LFM3-1.7B & 93.9 & 78.5 \\
+ & MMLU-Pro & LFM3-1.7B & 67.3 & 41.9 \\
+ & BFCL V4 & LFM3-1.7B & 71.4 & 40.2 \\
+ & RULER & LFM3-1.7B & 65.6 & 75.1 \\
+\midrule
+视觉 & 通用 & LFM3-VL-2B & 66.0 & 52.7 \\
+ & 感知 & LFM3-VL-2B & 75.6 & 65.2 \\
+ & 文档 & LFM3-VL-2B & 83.9 & 69.6 \\
+ & 数学与推理 & LFM3-VL-2B & 68.8 & 37.6 \\
+ & 定位 & LFM3-VL-2B & 77.3 & 64.0 \\
+ & 具身 & LFM3-VL-2B & 64.4 & 52.8 \\
+ & GUI & LFM3-VL-2B & 83.1 & 69.3 \\
+ & 视频 & LFM3-VL-2B & 61.2 & 54.0 \\
+ & 多语言 & LFM3-VL-2B & 84.4 & 73.0 \\
+\midrule
+音频 & 英文 ASR & LFM3-Audio-2B & 93.8 & 93.6 \\
+ & 多语言 ASR & LFM3-Audio-2B & 94.0 & 93.3 \\
+ & TTS 质量 & LFM3-Audio-2B & 76.6 & 76.0 \\
+ & VoiceBench & LFM3-Audio-2B & 73.1 & 64.7 \\
+ & MMAR & LFM3-Audio-2B & 50.6 & 51.4 \\
+ & 口语工具调用 & LFM3-Audio-2B & 58.5 & 52.2 \\
+\midrule
+全模态 & 图像与音频理解 & -- & -- & 46.3 \\
+ & 视频与音频理解 & -- & -- & 54.7 \\
+ & 口语 VQA & -- & -- & 58.9 \\
+ & 口语具身 & -- & -- & 67.4 \\
+\bottomrule
+\end{tabular}

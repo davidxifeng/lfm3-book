@@ -1,0 +1,17 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xccccc@{}}
+\toprule
+\textbf{阶段} & \makecell{AIME\\2025} & \makecell{GPQA\\Diamond} & IFBench & MMLU-Pro & MATH-500 \\
+\midrule
+SFT & 12,254 & 10,574 & 6,320 & 3,554 & 6,981 \\
+混合强化学习 & 12,498 & 6,856 & 6,610 & 3,477 & 2,594 \\
+MOPD & 20,439 & 7,185 & 7,123 & 3,631 & -- \\
+智能体强化学习 & 19,619 & 7,466 & 8,538 & 3,845 & 2,982 \\
+\bottomrule
+\end{tabularx}
+\caption{\textbf{\lfmtext{} 在后训练各阶段后的平均回复长度（词元）。}短横线表示该阶段未在该基准测试上评测。}
+\label{tab:posttrain_length}
+\end{table}

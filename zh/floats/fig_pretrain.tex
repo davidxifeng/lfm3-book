@@ -1,0 +1,19 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  stage/.style={rectangle, rounded corners=3pt, draw=liquidpurple, line width=0.6pt, align=center, minimum height=1.25cm},
+  arrow/.style={-{Stealth[length=1.6mm]}, line width=0.5pt},
+]
+\node[stage, fill=liquidpurple!6,  minimum width=3.4cm] (s1) at (0,0)    {\textbf{网络与合成数据}\\ $\sim$15T 词元，4K ctx};
+\node[stage, fill=liquidpurple!14, minimum width=2.9cm] (s2) at (3.55,0) {\textbf{代码、数学、科学}\\3T 词元，4K ctx};
+\node[stage, fill=liquidpurple!26, minimum width=2.9cm] (s3) at (6.75,0) {\textbf{精选智能体数据}\\3T 词元，32K ctx};
+\node[stage, fill=liquidpurple!38, minimum width=2.1cm] (s4) at (9.45,0) {\textbf{扩展}\\500B，128K};
+\node[stage, fill=liquidpurple!50, minimum width=2.1cm] (s5) at (11.75,0) {\textbf{扩展}\\50B，256K};
+\draw[arrow] (s1) -- (s2); \draw[arrow] (s2) -- (s3); \draw[arrow] (s3) -- (s4); \draw[arrow] (s4) -- (s5);
+\draw[decorate, decoration={brace, amplitude=5pt, mirror}, line width=0.5pt] ($(s1.south west)+(0,-0.12)$) -- ($(s2.south east)+(0,-0.12)$) node[midway, below=6pt] {主预训练（$\sim$18T）};
+\draw[decorate, decoration={brace, amplitude=5pt, mirror}, line width=0.5pt] ($(s3.south west)+(0,-0.12)$) -- ($(s5.south east)+(0,-0.12)$) node[midway, below=6pt] {中期训练（$\sim$3.5T）};
+\end{tikzpicture}
+\caption{\textbf{\base{} 的预训练阶段。}词元数为近似值，各阶段合计约 22T 词元。方框宽度不按比例绘制。}
+\label{fig:pretrain}
+\end{figure}

@@ -1,0 +1,258 @@
+\section{全模态模型：LFM3-Omni-2B}
+\label{sec:omni}
+
+LFM3-Omni-2B 是我们的第一个全模态模型。它是一个单一的端到端模型，能够理解文本、图像、视频和音频，并以文本、语音或文本与语音交错的方式作答。在端侧设备上，它可以替代由独立的语音识别、视觉语言、语言和语音合成模型组成的流水线。该模型有 2.17B 个参数，上下文长度为 32K 个词元。
+
+\paragraph{架构。}
+LFM3-Omni-2B 将 LFM3 主干网络与 Liquid 视觉编码器和投影器（第~\ref{subsec:venc}~节）、因果音频编码器（第~\ref{subsec:aenc}~节），以及并行深度解码器和 LiquidCodec（第~\ref{subsec:depth} 和~\ref{subsec:codec}~节）结合在一起。所有输入都被编码为供主干网络使用的一条交错式序列（图~\ref{fig:omni-arch}），且该模型具有 LFM3-Audio-2B 的输出模式（第~\ref{sec:audio}~节）。与 LFM3-1.7B 和 LFM3-VL-2B 不同，LFM3-Omni-2B 在回答前不进行推理，每个助手回合都以一个为空的思考块开启。
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  box/.style={draw, rounded corners=1.5pt, minimum width=2.6cm, minimum height=0.5cm, align=center},
+  enc/.style={box, fill=violet!12},
+  note/.style={font=\tiny, text=black!55, align=center},
+  arr/.style={-{Stealth[length=3pt]}, black!70},
+  node distance=0.32cm and 0.75cm]
+\node[box, fill=black, text=white, minimum width=9.8cm, minimum height=0.85cm, align=center] (bb)
+  {\small LFM3-1.7B 主干网络\\[-1pt]{\tiny 音频、视觉与文本词元的一条交错式序列}};
+\node[box, below=0.45cm of bb.south, anchor=north] (vc) {视觉投影器};
+\node[box, left=of vc] (ac) {音频投影器};
+\node[box, right=of vc] (emb) {嵌入层};
+\node[enc, below=of ac] (ae) {LFM3 音频编码器};
+\node[enc, below=of vc] (ve) {Liquid 视觉编码器};
+\node[box, below=of emb] (tok) {分词器};
+\node[note, below=0.25cm of ae] (ain) {口头问题，16\,kHz};
+\node[note, below=0.25cm of ve] (vin) {图像或视频，任意宽高比};
+\node[note, below=0.25cm of tok] (tin) {文本提示};
+\node[box, above=0.45cm of bb.north -| ac, anchor=south] (dd) {深度解码器};
+\node[box, above=of dd] (codec) {LiquidCodec 解码器};
+\node[note, above=0.25cm of codec] (sout) {语音输出，24\,kHz};
+\node[box, above=0.45cm of bb.north -| emb, anchor=south] (lm) {LM 头};
+\node[note, above=0.25cm of lm] (tout) {文本与工具调用输出};
+\node[note] at (vc |- dd) {输出流：\\6 个文本词元，随后 12 帧语音};
+\foreach \a/\b in {ae/ac, ve/vc, tok/emb, dd/codec, codec/sout, lm/tout}
+  \draw[arr] (\a) -- (\b);
+\draw[arr] (ac) -- (ac |- bb.south);
+\draw[arr] (vc) -- (vc |- bb.south);
+\draw[arr] (emb) -- (emb |- bb.south);
+\draw[arr] (dd |- bb.north) -- (dd);
+\draw[arr] (lm |- bb.north) -- (lm);
+\end{tikzpicture}
+\caption{\textbf{LFM3-Omni-2B 架构。}语音、图像或视频与文本被编码为供 LFM3-1.7B 主干网络使用的一条输入序列。语言模型头产生文本和工具调用，深度解码器与 LiquidCodec 则将主干网络输出转换为 24\,kHz 语音。在交错式模式下，输出在 6 个文本词元与 12 帧语音之间交替（0.96\,s 音频）。}
+\label{fig:omni-arch}
+\end{figure}
+
+\subsection{输入处理}
+\label{sec:omni-input}
+
+图像和视频的处理方式与 LFM3-VL-2B 相同（第~\ref{subsec:vl_inputs}~节），但有两项更严格的限制：一张图像至多取 2,048 个视觉词元，一个视频至多采样 384 帧。每个图像、视频或音频输入都用 \texttt{<|vision\_start|>} 和 \texttt{<|vision\_end|>} 包裹。尽管名称如此，这些标记包裹的是所有非文本输入，包括音频。音频由因果音频编码器编码，方式与 LFM3-Audio-2B 相同（第~\ref{subsec:aenc}~节）。
+
+\paragraph{带声音的视频。}
+视频及其音轨作为一个交错式片段进入模型，从而使同一时刻所见与所闻在序列中彼此相邻。音轨被截取为与视频流相同的跨度，使得音频时间 0 对应第一帧，并由因果音频编码器整体编码一次。其词元随后按每帧对开始时间切分：每对帧后紧跟该对第一帧到下一对第一帧之间的音频词元，最后一对则包含音轨剩余部分。当采样率为每秒 2 帧时，每对帧因此携带 1\,s 的声音，约为 12 个音频词元。当长视频采样得更稀疏时，每对帧携带更长一段音频，从而不会丢弃音轨的任何部分。整个视频用一对外部片段标记包裹：
+\begin{center}
+\small
+\begin{verbatim}
+<|vision_start|>
+<0.2 seconds><|vision_start|>[frames at 0.0 s, 0.5 s]<|vision_end|>[audio 0.0-1.0 s]
+<1.2 seconds><|vision_start|>[frames at 1.0 s, 1.5 s]<|vision_end|>[audio 1.0-2.0 s]
+<2.2 seconds><|vision_start|>[frames at 2.0 s, 2.5 s]<|vision_end|>[audio 2.0-3.0 s]
+...
+<|vision_end|>
+\end{verbatim}
+\end{center}
+此处添加换行仅为便于阅读。口头或键入的问题可以出现在同一用户回合中视频之前或之后。
+
+\subsection{训练}
+\label{sec:omni-training}
+
+与 \lfmvl{} 和 \lfmaudio{} 不同，\lfmomni{} 不直接从 \base{} 初始化。它以 LFM3-Audio-2B 的音频中期训练检查点初始化（第~\ref{subsec:audio_training}~节），因此在加入视觉时，语音输入和语音输出已经训练完成。随后经历五个阶段：投影器预热、全模态中期训练、SFT、三个并行分支的强化学习（音频与全模态、文本、视觉），以及将各分支合并为发布模型。表~\ref{tab:omni-stages} 汇总了强化学习之前的各阶段。与 LFM3-VL-2B 相同（第~\ref{subsec:vl_training}~节），这些阶段均使用 Muon。
+
+\begin{table}[!htb]
+\centering
+
+\small
+\begin{tabular}{@{}llllll@{}}
+\toprule
+阶段 & 可训练参数 & 词元数 & 峰值学习率 & 调度 & 上下文 \\
+\midrule
+投影器预热 & 投影器 & 20B & $10^{-4}$ & 恒定；250 步预热 & 32K \\
+全模态中期训练 & 全部 & 530B & $5\times10^{-5}$ & WSD；最后 20\% 衰减 & 32K \\
+SFT & 全部 & 42B & $5\times10^{-5}$ & WSD；最后 60\% 线性衰减 & 32K \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{强化学习之前的 LFM3-Omni-2B 训练。}词元数包括文本、视觉和音频词元。每个阶段每步约处理 4.2M 个词元。SFT 将对话打包为 43K 个词元的序列，并将注意力限制在每段对话内部。}
+\label{tab:omni-stages}
+\end{table}
+
+\paragraph{投影器预热。}
+预热遵循 LFM3-VL-2B 在图像和视频数据上的投影器预热方式（第~\ref{subsec:vl_midtrain}~节），但不是将投影器对齐到 LFM3-1.7B-Base，而是对齐到音频中期训练检查点的主干网络，使用 20B 个词元。
+
+\paragraph{全模态中期训练。}
+全模态中期训练使用视觉中期训练的优化器、调度和图像与视频混合数据更新全部权重（第~\ref{subsec:vl_midtrain}~节），并作如下改动。模型从音频检查点而非 LFM3-1.7B-Base 开始。LFM3-Audio-2B 中期训练的音频混合数据以占 35\% 行的比例加入，并保留其相对比例（附录~\ref{app:details} 中的图~\ref{fig:omni-data-mix}）。纯文本样例占 2\% 的行，上下文为 32K 个词元。所有数据中的思考轨迹均被删除。
+
+\paragraph{监督微调。}
+SFT 从最终的中期训练检查点继续，训练全部参数，共 42B 个词元。它结合了 LFM3-Audio-2B 的音频 SFT 混合数据（第~\ref{subsec:audio_training}~节）、纯文本高质量混合数据（第~\ref{subsec:sft}~节）、图像与视频 SFT 数据（第~\ref{subsec:vl_sft}~节），以及第~\ref{sec:omni-crossmodal}~节的跨模态数据（图~\ref{fig:omni-data-mix}）。推理轨迹都被删除，每个助手回合起始的空思考块则接受监督。学习率在最初 1.7B 个词元内预热，此后恒定，直至 17B 个词元，最后在 25B 个词元内线性衰减。SFT 在最初 4B 个词元内逐步引入 4 位量化感知训练。
+
+\paragraph{音频与全模态强化学习。}
+这一分支将第~\ref{subsec:audio_training}~节的音频强化学习应用于全模态 SFT 检查点，采用相同的目标、奖励和音频任务，并加入结合语音与视觉的任务：关于图像的口头问题、口头图像描述、关于带音轨视频的问题，以及声像匹配。声像匹配由验证器检查，其余新任务则由成对比较的 LLM 裁判评分，后者可以看到提示中的图像或其视频的 16 帧。与音频强化学习一样，裁判分数与参考答案的重叠度相结合。
+
+\paragraph{文本与视觉强化学习。}
+文本分支仅用文本、使用第~\ref{subsec:mixed_rl}~节的混合强化学习在 SFT 检查点的语言模型上训练 400 步，长度奖励从第 100 步开始逐步引入。视觉分支将第~\ref{subsec:vl_rl}~节的视觉强化学习应用于 SFT 检查点的语言模型、视觉编码器和投影器，训练 350 步，随后执行第~\ref{par:repetition_removal}~节的重复消除步骤。两个分支都不改变音频编码器或深度解码器。
+
+\paragraph{合并。}
+与 LFM3-Audio-2B 相同（第~\ref{subsec:audio_training}~节），强化学习分支通过在各分支共同出发的 SFT 检查点上进行任务算术合并得到。我们在音频、全模态、文本和视觉基准测试上比较合并算法与权重配比，并采用
+\begin{equation}
+\theta = \theta_{\text{SFT}} + \lambda_a(\theta_{\text{audio+omni}} - \theta_{\text{SFT}})
++ \lambda_t(\theta_{\text{text}} - \theta_{\text{SFT}}) + \lambda_v(\theta_{\text{vision}} - \theta_{\text{SFT}})
+\end{equation}
+其中 $\lambda_a = 0.75$，$\lambda_t = \lambda_v = 0.25$。文本项仅覆盖语言模型的权重，视觉项则覆盖语言模型、视觉编码器和投影器的权重。每个分支都提升自身领域，但多少以其他领域为代价；合并保留了大部分音频与全模态增益，以及部分文本与视觉增益。
+
+\subsection{跨模态数据}
+\label{sec:omni-crossmodal}
+
+单模态数据无法教授模态的组合，例如关于图像的口头问题、用口头回答的键入问题，或在声音片段中作出选择。我们为这些组合构建了跨模态 SFT 数据（表~\ref{tab:omni-crossmodal}），主要通过将视觉数据集转换为口头对话得到。
+
+\begin{table}[!htb]
+\centering
+
+\small
+\begin{tabular}{@{}lp{0.62\linewidth}@{}}
+\toprule
+任务 & 数据 \\
+\midrule
+口头视觉问答 & 关于图像的口头问题，涵盖世界知识、文档、日常场景，以及关于模型自身的问题 \\
+音频选择 & 按类别或声学属性从若干声音片段中选择一个 \\
+口头图像描述 & 要求描述图像的口头请求 \\
+口头多项选择 & 朗读出来的关于图像的多项选择问题 \\
+音视问答 & 关于视频及其音轨的问题 \\
+音视匹配 & 将照片与其发出的声音匹配，或将声音与其照片匹配 \\
+口头工具调用 & 以图像上的工具调用回答的口头请求 \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{LFM3-Omni-2B 的跨模态 SFT 数据，共 9.3M 段对话。}一段对话指输入与输出模态配对中的一段对话。任务按规模从大到小列出。}
+\label{tab:omni-crossmodal}
+\end{table}
+
+\paragraph{构建。}
+用户回合由一系列已授权的声音合成，助手回合则用单一声音合成，此前由 LLM 将每个问题和答案改写为口头风格。每段对话以若干输入与输出模态配对发出（语音到语音、文本到语音和语音到文本）。数字、日期和地址在合成前被拼写出来，每个片段随后被转写回来，若其词错误率超过 0.25 则丢弃。
+
+\paragraph{系统提示。}
+系统提示设定输出模态。它由可选的基础提示、可选的人设或任务提示，以及可选的输出指示组成。若无指示，答案遵循输入的模态。因此，当输入与输出模态不同时，指示总是存在；而在输入与输出模态相同的对话中，有一半包含指示。在这些指示中，30\% 使用为部署推荐的字符串（\emph{Respond with text.}\ 和 \emph{Respond with interleaved text and audio.}），其余为改写形式。在 5\% 的键入对话中，系统提示要求另一种模态，而用户的第一回合将其覆盖。此后模型在对话其余部分保持所要求的模态。
+
+\paragraph{多项选择与工具调用。}
+答案选项被打乱，并以三种风格之一朗读（附录~\ref{app:details} 中的表~\ref{tab:omni-mcq}）。期望答案可以是字母、字母与选项、选项本身，或一个完整句子。格式在系统提示、问题中设定，或留给默认值，并贯穿整段对话。在口头工具调用中，调用前的每个回合都被改写为说明助手即将做什么，而不是描述结果。
+
+\paragraph{音视匹配。}
+音视匹配教授模型关联所听与所见。给定一张照片，模型选出与之相配的声音片段；或给定一个片段，选出发声之物的照片。条目涵盖动物、车辆、乐器，以及家庭和户外场景等日常概念。声音片段仅在音频--文本模型~\citep{wu2023clap} 能自信地将其归入其概念时保留。只有当所指派概念主导画面时才使用照片，从而每个条目只呈现或发出一种事物。大多数干扰项来自与目标相同的组，例如对汽车而言的另一辆车。媒体和选项先于问题出现，正如用户附加文件时那样，因此选项按位置命名。根据提示不同，答案给出位置、位置及其内容，或一个完整句子。
+
+\paragraph{音频选择。}大多数音频训练数据每个问题只有一个片段。音频选择教授模型比较若干片段。每个条目连续播放几个无标签片段，模型必须选出哪一个回答了问题。这包括识别每个片段包含什么，例如哪一个是狗吠，或跨片段比较某种属性，例如哪一个最响、哪一个音符最高，或哪位说话者与另一个片段匹配。片段来自公共声音事件、音乐和语音语料库。每个条目都被检查，确保恰好有一个正确答案。
+
+\subsection{评测}
+\label{sec:omni-eval}
+
+本节所有分数均由 Liquid AI 测得。基线模型为 Qwen2.5-Omni-3B 和 Qwen2.5-Omni-7B~\citep{xu2025qwen25omni}、Gemma 4 E2B 和 E4B~\citep{gemma2026gemma4}、Phi-4-multimodal~\citep{abouelenin2025phi} 和 Cosmos3 Edge~\citep{nvidia2026cosmos3}，基准测试参考文献见附录~\ref{app:benchrefs}。每个模型使用各自的聊天模板、提示格式以及图像和视频预处理，文本输出采用贪婪解码。表~\ref{tab:omni-crossmodal-eval} 涵盖三类跨模态任务。第一类是视频与其音轨（以多项选择准确率评分的 Daily-Omni、WorldSense 和 AV-SpeakerBench）。第二类是图像与音频片段配对（使用官方提示和解析器的全部 1,142 个问题的 OmniBench，以及它的语音子集）。第三类是口头视觉问答，其中图像基准测试的问题仅以语音给出。
+
+\begin{table}[!htb]
+\centering
+
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+基准测试 & \begin{tabular}[b]{@{}c@{}}\textbf{LFM3-Omni}\\\textbf{2B}\end{tabular} & \begin{tabular}[b]{@{}c@{}}Qwen2.5-Omni\\3B\end{tabular} & \begin{tabular}[b]{@{}c@{}}Qwen2.5-Omni\\7B\end{tabular} & \begin{tabular}[b]{@{}c@{}}Gemma 4\\E2B\end{tabular} & \begin{tabular}[b]{@{}c@{}}Gemma 4\\E4B\end{tabular} & \begin{tabular}[b]{@{}c@{}}Phi-4\\multimodal\end{tabular} \\
+参数总量 & 2.2B & 6B & 10.7B & 5B & 8B & 5.6B \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{视频 + 音频理解}} \\
+Daily-Omni & \textbf{70.09} & 58.81 & \underline{61.32} & 50.63 & 54.14 & 48.87 \\
+WorldSense & \textbf{47.10} & 44.99 & \underline{45.37} & 38.11 & 43.51 & 42.37 \\
+AV-SpeakerBench & \textbf{46.79} & 40.44 & \underline{43.24} & 32.32 & 36.36 & 37.95 \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{图像 + 音频理解}} \\
+OmniBench (overall) & 46.32 & \underline{47.11} & \textbf{49.65} & 16.81 & 20.67 & 38.97 \\
+OmniBench (speech) & \textbf{48.25} & 45.65 & \underline{47.99} & 16.08 & 21.27 & 38.91 \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{口头视觉问答}} \\
+RealWorldQA & \underline{64.68} & 61.05 & \textbf{69.93} & 39.35 & 49.02 & 64.31 \\
+MMStar & 51.79 & 50.80 & \textbf{57.27} & 38.87 & 44.60 & \underline{54.80} \\
+POPE & 83.78 & \underline{85.34} & \textbf{85.37} & 74.20 & 77.82 & 83.00 \\
+ERQA & \textbf{39.43} & 37.34 & \underline{39.16} & 20.63 & 32.12 & 30.81 \\
+EmbSpatial & \textbf{67.59} & 53.40 & \underline{59.51} & 44.08 & 54.01 & 42.60 \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{LFM3-Omni-2B 的跨模态评测结果。}每行最优以粗体标出，次优以下划线标出。POPE 为对抗、流行和随机子集上的 F1 分数。}
+\label{tab:omni-crossmodal-eval}
+\end{table}
+
+LFM3-Omni-2B 在 10 个跨模态分数中的 6 个上最优。这些包括全部三个音视视频基准测试，在这些测试上它领先于拥有 10.7B 个参数的 Qwen2.5-Omni-7B，其中在 Daily-Omni 上领先 8.8 分。它还在口头具身推理上领先，其中 EmbSpatial 高出次优模型 8.1 分。Qwen2.5-Omni-7B 在通用口头视觉问答（RealWorldQA、MMStar 和 POPE）以及 OmniBench 总体上仍更强。
+
+LFM3-Omni-2B 也能处理单模态任务（表~\ref{tab:omni-vision-eval} 和表~\ref{tab:omni-audio-eval}）。在视觉上，它与 4--8B 参数模型保持竞争力。它在 POPE 上得分最高，并在 SEED-Bench、RealWorldQA、MathVista、Video-MME、OCRBench 和 EmbSpatial 上取得次优成绩，但在知识密集型的 MMMU 和 InfoVQA 上落后。在音频上，它具有最好的 TTS 质量（UTMOSv2 3.80）和次优的多语言 ASR 与 MMAR 分数。与专门的 LFM3-Audio-2B 相比，它以牺牲部分 VoiceBench（64.73 对 73.13）和工具调用（52.20 对 58.50）性能为代价，换取视觉能力。
+
+\begin{table}[!htb]
+\centering
+
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+基准测试 & \begin{tabular}[b]{@{}c@{}}\textbf{LFM3-Omni}\\\textbf{2B}\end{tabular} & \begin{tabular}[b]{@{}c@{}}Qwen2.5-Omni\\3B\end{tabular} & \begin{tabular}[b]{@{}c@{}}Gemma 4\\E2B\end{tabular} & \begin{tabular}[b]{@{}c@{}}Gemma 4\\E4B\end{tabular} & \begin{tabular}[b]{@{}c@{}}Phi-4\\multimodal\end{tabular} & \begin{tabular}[b]{@{}c@{}}Cosmos3\\Edge\end{tabular} \\
+参数总量 & 2.2B & 6B & 5B & 8B & 5.6B & 4B \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{通用}} \\
+MMStar & 55.67 & 55.67 & 46.47 & 52.00 & \textbf{59.33} & \underline{56.07} \\
+MMMU (val) & 42.44 & \underline{48.00} & 37.81 & 43.14 & \textbf{54.76} & 37.14 \\
+MMMU-Pro (vision) & 27.28 & 24.80 & 24.34 & \textbf{28.67} & \underline{27.63} & 13.76 \\
+MMBench & 73.68 & \underline{79.30} & 67.61 & 73.54 & \textbf{82.73} & 76.63 \\
+SEED-Bench (image) & \underline{75.07} & \textbf{75.27} & 72.53 & 74.78 & 72.24 & 74.73 \\
+RealWorldQA & \underline{66.54} & 63.14 & 48.63 & 53.07 & 64.84 & \textbf{72.81} \\
+MathVista (mini) & \underline{62.50} & 58.80 & 51.00 & 54.30 & \textbf{65.40} & 53.90 \\
+POPE & \textbf{89.34} & \underline{84.62} & 78.78 & 81.24 & 83.34 & 83.52 \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{文档与 OCR}} \\
+DocVQA & 92.47 & \textbf{92.71} & 73.49 & 77.91 & \underline{92.60} & 84.43 \\
+InfoVQA & 64.08 & \textbf{74.55} & 38.72 & 48.30 & \underline{65.98} & 60.94 \\
+OCRBench & \underline{806} & \textbf{863} & 731 & 761 & 795 & 751 \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{定位}} \\
+RefCOCO & 73.55 & \textbf{78.76} & 63.18 & 63.36 & -- & \underline{74.53} \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{视频}} \\
+MVBench & 58.03 & \underline{66.43} & 42.05 & 47.10 & 52.60 & \textbf{71.65} \\
+Video-MME (no subtitles) & \underline{57.70} & \textbf{62.59} & 47.70 & 52.44 & 53.44 & 55.89 \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{空间与具身}} \\
+ERQA & 38.50 & \underline{40.25} & 35.25 & 34.50 & 35.75 & \textbf{41.00} \\
+EmbSpatial & \underline{70.55} & 65.58 & 47.64 & 62.28 & 57.83 & \textbf{76.24} \\
+RoboSpatial-Home & 49.14 & \textbf{52.00} & 27.71 & 38.29 & 41.14 & \underline{50.57} \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{LFM3-Omni-2B 的视觉结果。}每行最优以粗体标出，次优以下划线标出。OCRBench 满分为 1,000，DocVQA 和 InfoVQA 使用 ANLS。RefCOCO 边界框按每个模型的原生坐标格式解析（Phi-4-multimodal 的输出无法可靠解析，故不评分）。MVBench 和 Video-MME 使用不带音频的帧。}
+\label{tab:omni-vision-eval}
+\end{table}
+
+\begin{table}[!htb]
+\centering
+
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+基准测试 & \begin{tabular}[b]{@{}c@{}}\textbf{LFM3-Omni}\\\textbf{2B}\end{tabular} & \begin{tabular}[b]{@{}c@{}}Qwen2.5-Omni\\3B\end{tabular} & \begin{tabular}[b]{@{}c@{}}Gemma 4\\E2B\end{tabular} & \begin{tabular}[b]{@{}c@{}}Gemma 4\\E4B\end{tabular} & \begin{tabular}[b]{@{}c@{}}Phi-4\\multimodal\end{tabular} \\
+参数总量 & 2.2B & 6B & 5B & 8B & 5.6B \\
+\midrule
+英语 ASR，WER $\downarrow$ & 6.36 & \underline{6.30} & 8.26 & 7.82 & \textbf{5.14} \\
+多语言 ASR，WER/CER $\downarrow$ & \underline{6.72} & 7.41 & 8.08 & \textbf{6.54} & -- \\
+英语 TTS，UTMOSv2 $\uparrow$ & \textbf{3.80} & \underline{3.42} & -- & -- & -- \\
+VoiceBench $\uparrow$ & 64.73 & \underline{66.37} & 63.28 & \textbf{72.90} & 64.97 \\
+工具调用（内部）$\uparrow$ & 52.20 & 44.30 & \underline{55.60} & \textbf{72.40} & -- \\
+音频理解，MMAR $\uparrow$ & \underline{51.40} & \textbf{54.41} & 44.49 & 49.10 & 44.69 \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{LFM3-Omni-2B 的音频结果。}指标与表~\ref{tab:audio} 相同。VoiceBench 为其 9 个子集的均值，其中三个裁判分数（1--5）乘以 20。Phi-4-multimodal 不支持韩语语音，故在多语言 ASR 上不评分。}
+\label{tab:omni-audio-eval}
+\end{table}
+
+\paragraph{全模态模型与专门模型。}
+图~\ref{fig:omni_radar} 以附录~\ref{app:omni_radar} 中表~\ref{tab:omni_radar} 的归一化类别分数，将 LFM3-Omni-2B 与三个专门模型比较。在语音方面，LFM3-Omni-2B 在 MMAR 上超过 LFM3-Audio-2B，在英语 ASR、TTS 质量和多语言 ASR 上分别相差 0.2、0.6 和 0.7 分，在口头工具调用上落后 6.3 分，在 VoiceBench 上落后 8.4 分。在视觉方面，它落后于 LFM3-VL-2B 的幅度从 7.2 分（视频）到 31.2 分（数学与推理）。其数学与推理分数 37.6 接近 LFM3-VL-2B 在不思考时达到的 41.0，这与 LFM3-Omni-2B 不经推理作答相符。在文本方面，它在 IFEval、GSM8K、MMLU-Pro 和 BFCL V4 上落后于 LFM3-1.7B 的幅度从 14.5 分到 31.2 分。RULER 对两个模型测试的上下文长度不同，LFM3-1.7B 为 128K，LFM3-Omni-2B 为 32K（表~\ref{tab:omni_radar}）。
+
+\input{zh/floats/fig_omni_radar}

@@ -1,0 +1,27 @@
+\section{预训练}
+\label{sec:pretraining}
+
+\base{} 分两个阶段进行预训练，总规模约为 22T 个 token。其中主阶段约包含 18T 个 token，全部采用 4K-token 上下文；中期训练阶段包含最后 3.5T 个 token，并将上下文窗口从 4K 扩展至 256K 个 token。图~\ref{fig:pretrain} 和表~\ref{tab:pretrain} 总结了各阶段的划分。
+
+\input{zh/floats/fig_pretrain}
+
+\input{zh/floats/tab_pretrain}
+
+\subsection{数据}
+\label{subsec:pt_data}
+
+与 LFM2 的数据混合~\citep{liquid2025lfm2} 相比，LFM3 的数据混合包含更多的科学论文、更多的仓库级代码、更广泛的知识来源，并且数学内容的占比显著更高。主阶段从网页数据和合成数据起步，随后逐步转向代码、数学与科学内容。多语言数据涵盖第~\ref{subsec:backbone}~节所列的 16 种文本语言。由于 128K 词表对新增的非拉丁文字语言的编码效率远高于 LFM2 词表~\citep{liquid2026tokexp}，相同的 token 预算可以覆盖这些语言中更多的文本。
+
+\subsection{中期训练与上下文扩展}
+\label{subsec:midtraining}
+
+最后 3.5T 个 token 采用经精心筛选、质量更高的数据，其中智能体轨迹和多样化工具调用的占比高于主阶段，目的是使模型为智能体后训练阶段做好准备。中期训练还包括带思考轨迹与不带思考轨迹的聊天数据，并采用与后训练后的 \lfmtext{} 相同的聊天模板进行格式化（第~\ref{sec:chat}~节）。因此，基座模型本身已经遵循该聊天模板。当通过该模板进行提示时，\base{} 默认以思考轨迹开场；而当预填充一个空轨迹时，则直接作答。
+
+上下文窗口通过三个步骤进行扩展：3T 个 token 对应 32K 上下文、500B 个 token 对应 128K 上下文、50B 个 token 对应 256K 上下文。所发布的 \base{} 与 \lfmtext{} 检查点均支持完整的 256K-token 窗口（262,144 个 token）。扩展过程中不修改全局层的 RoPE 基数，因为这些层只对每个注意力头的半数高频分量进行旋转，另一半保持不旋转（第~\ref{subsec:backbone}~节）。只有六个全局层能够看到完整的上下文，而滑动窗口层和卷积层在任何上下文长度下都只处理相同的局部片段。
+
+我们分别评估带推理与不带推理的中期训练检查点，以免一种模式下的收益掩盖另一种模式下的损失。
+
+\subsection{基座模型}
+\label{subsec:base}
+
+我们发布 \base{}，供需要进行大量适配的用途使用，例如特定语言或特定领域的助手、在专有数据上训练，以及后训练研究。本报告中的所有多模态模型与决策模型均基于它构建（图~\ref{fig:family}）。

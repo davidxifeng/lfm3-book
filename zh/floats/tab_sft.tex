@@ -1,0 +1,20 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+& \textbf{完整混合} & \textbf{高质量混合} \\
+\midrule
+来源 & 296 & 155 \\
+每轮样本数 & 46M & 13M \\
+训练轮数 & 5 & 4 \\
+上下文长度 & 64K，然后 128K & 192K \\
+训练词元数 & 1.31T & 437B \\
+批次大小（词元数） & 12.6M & 15.7M \\
+学习率 & $1.8\times10^{-5}$，恒定 & $2\times10^{-5} \to 10^{-7}$，余弦 \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{\lfmtext{} 的监督微调（SFT）两个阶段。}两个阶段均使用 AdamW，其中 $\beta_2 = 0.95$，权重衰减为 0.1，序列打包后仅在助手轮次计算损失，并以 1.0 进行梯度裁剪。第一阶段预热 200 步。训练词元数包括序列打包带来的填充。}
+\label{tab:sft}
+\end{table}

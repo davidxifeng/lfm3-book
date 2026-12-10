@@ -1,0 +1,23 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  bx/.style={rectangle, rounded corners=2pt, draw=black!70, fill=white, minimum height=0.95cm, align=center, inner sep=3pt},
+  ar/.style={-{Stealth[length=1.4mm]}, line width=0.45pt, draw=black!75},
+  rate/.style={font=\tiny, text=liquidpurple},
+]
+\node[bx, fill=black!4] (w) at (0,0) {16\,kHz\\波形};
+\node[bx] (mel) at (2.3,0) {128-bin log-mel\\25\,ms 窗口};
+\node[bx] (ds) at (4.95,0) {3 个步幅为 2 的卷积\\（频率 $\times$ 时间）};
+\node[bx, fill=liquidlavender!35] (enc) at (7.85,0) {17 层 LFM\\10 个卷积（$k{=}3$）+ 7 个注意力\\因果窗口 2.56\,s};
+\node[bx] (mlp) at (10.6,0) {MLP\\投影器};
+\node[bx, fill=liquidpurple!12, draw=liquidpurple] (lm) at (12.6,0) {LFM3\\主干网络};
+\draw[ar] (w)--(mel); \draw[ar] (mel)--(ds); \draw[ar] (ds)--(enc); \draw[ar] (enc)--(mlp); \draw[ar] (mlp)--(lm);
+\node[rate] at (3.62,0.68) {100 帧/s};
+\node[rate] at (6.25,0.68) {12.5 tokens/s};
+\node[rate] at (9.45,0.68) {宽度 768};
+\node[rate] at (11.65,0.68) {宽度 2048};
+\end{tikzpicture}
+\caption{\textbf{因果音频编码器。}每 8 帧频谱图（80\,ms）对应一个音频词元。由于每一层均为因果结构且状态有界，词元可在用户仍在说话时计算，并预填充至主干网络中。}
+\label{fig:aenc}
+\end{figure}

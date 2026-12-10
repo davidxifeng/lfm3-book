@@ -1,0 +1,124 @@
+\subsection{具身智能体}
+\label{sec:embodied}
+
+预训练视觉语言模型已成为机器人学习的通用基础：它们提供了机器人数据本身难以覆盖的视觉定位、空间推理与指令跟随能力。在机器人控制层级中，它们现已能够编排技能序列、预测任务空间轨迹并生成运动控制指令。第~\ref{sec:inspection}~节将 \lfmvl{} 适配到一项专门的感知任务中。此处我们探索三个方向：用于技能编排的视觉语言编排器（VLO）、预测任务空间路径的视觉语言导航（VLN）模型，以及用于底层控制的视觉语言动作（VLA）模型。
+
+让模型运行于机器人本体之上，可使其在无网络连接时依然工作，但这也将其限制在嵌入式计算机的功率预算之内，因而青睐紧凑型模型。在此类硬件上，延迟决定了机器人反应的速度：当人员和车辆移动时，导航器必须在极短时间内重新规划，而操作策略必须在当前动作块结束之前交付下一个动作块。共享紧凑型主干网络还意味着所有层级使用同一套工具链，并共享同一套预训练视觉定位能力。
+
+我们从 \lfmvl{} 的监督微调检查点（第~\ref{subsec:vl_sft}~节，取在视觉强化学习与多领域同策略蒸馏（MOPD）之前）分支出三个模型，分别对应控制层级的每一层（表~\ref{tab:embodied_overview}）。VLO 负责技能的编排与核验（第~\ref{sec:embodied_orch}~节），VLN 模型根据语言指令规划局部路径（第~\ref{sec:embodied_nav}~节），VLA 模型则控制桌面操作（第~\ref{sec:embodied_manip}~节）。三者均在仿真中评测。
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}l >{\raggedright\arraybackslash}p{4.9cm} >{\raggedright\arraybackslash}p{3.2cm} >{\raggedright\arraybackslash}p{2.9cm} r l@{}}
+\toprule
+模型 & 输入 & 每步输出 & 适配方式 & 回合数 & 延迟 \\
+\midrule
+VLO & 指令、图像、状态、历史 & 思考 + 工具调用 & LoRA（秩 32） & 18k & -- \\
+VLN & 指令、图像帧历史 & 路径点 + 轨迹 & 全量微调 + 特殊词元 & 75k & 380\,ms \\
+VLA & 指令、1--2 个视角、状态 & 动作块 & 全量微调 + 45M 动作头 & 436k & 49\,ms \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{由 \lfmvl{} 监督微调检查点构建的具身模型。} \emph{回合数}：训练数据中的唯一回合数，不含非机器人视觉语言样本。\emph{延迟}：在 Jetson AGX Orin 上使用 TensorRT~\citep{nvidia2026tensorrt}、FP16 的端到端延迟（附录~\ref{app:embodied}）。}
+\label{tab:embodied_overview}
+\end{table}
+
+\subsubsection{编排（VLO）}
+\label{sec:embodied_orch}
+
+语言模型能够在预定义的机器人技能之上进行规划~\citep{brohan2023can}，编写组合感知与控制基本操作的程序~\citep{liang2023code}，并通过文本反馈闭环控制~\citep{huang2023innermonologue}。近期的分层系统将视觉语言模型置于底层策略之上，通过语言命令加以指挥~\citep{shi2025hirobot,fang2025robix}，或将其作为众多工具之一调用~\citep{geminirobotics2025gr15,chen2026volo}；另有专门模型负责检测执行失败~\citep{duan2025aha,gu2025safe}。具备空间定位能力的视觉语言模型为这些系统提供了所依赖的指向与定位~\citep{clark2026molmo2,tan2026robobrain25}。我们训练了一个 2B 的 VLO，由它自身执行行动、观察、核验的闭环，并配以一个决策模型来监控正在运行的技能，并在执行失败时将其取消（图~\ref{fig:embodied_orch}）。
+
+\paragraph{方法。} 在每一轮交互中，VLO 接收指令、交互历史，以及由相机图像和本体感知状态组成的观测：夹爪开度和一个抓握标志；当夹爪被命令闭合但手指停滞在张开状态时，该标志置位。VLO 先输出一段简短思考，随后恰好输出一次工具调用或一条最终消息（附录~\ref{app:embodied_orch} 中的式~\ref{eq:embodied_orch_policy}），每次调用都以 JSON 形式返回结果。VLO 通过指向来自行定位物体：感知工具把预测的图像点转换为三维句柄（\texttt{segment\_at}、\texttt{depth\_at}）。操作技能（\texttt{pick}、\texttt{place}、\texttt{push}、\texttt{pull}、\texttt{gripper}）接收这些句柄而非坐标，并经由基于深度扫描构建的碰撞模型在 cuRobo 运动规划器~\citep{sundaralingam2023curobo} 上运行。每项技能都返回状态及若干检查结果（如夹爪与物体的间隙），下一轮的图像则让 VLO 能够核验每项结果。VLO 是带秩 32 LoRA 适配器的 \lfmvl{}，在 6.2 GPU 小时内用来自仿真机器人回合以及辅助工具使用与指向数据的 40,247 个样本训练而成（附录~\ref{app:embodied_orch}）。正在运行的技能可以由一条本体感知规则取消——当夹爪失去所持物体时触发规则，此方式用于主要评测；也可以由一个学习得到的技能监控器取消。
+
+\begin{figure}[t]
+\centering
+\input{zh/figures/embodied_orch}
+\caption{\textbf{编排。} 一轮已记录的交互：“打开抽屉，并把红色方块放进去”；此轮中第一次拉动从抽屉把手上滑脱。画面是 VLO 的相机输入；橙色点是它为第二次抓握输出的点，感知工具将其转换为 3-D 句柄。结果与下一帧返回以供核验；d1-2B 监控器可以取消正在运行的技能。}
+\label{fig:embodied_orch}
+\end{figure}
+
+\paragraph{技能监控器。} 一个微调得到的 d1-2B（第~\ref{sec:decision}~节）以 2.5\,Hz 观测正在运行的运动规划技能，并决定是否将其取消。它的输入是三帧图像（技能开始时、0.5\,s 前和当前帧）以及一条状态记录，其中包含技能调用与阶段、本体感知状态和感知工具测得的目标位置，但不包含仿真器状态。在一次前向过程中，监控器回答是否应停止以及当前发生了什么，从 \textsf{as planned}、\textsf{dropped}、\textsf{target moved} 和 \textsf{contact} 中选择。
+当其预测的停止概率达到阈值 $\tau$ 且最可能的结果不是 \textsf{as planned} 时，它取消该技能（附录~\ref{app:embodied_orch} 中的式~\ref{eq:embodied_orch_stop}）。随后 VLO 根据 \texttt{canceled} 状态和最近一帧重新规划。
+
+\paragraph{结果。} 我们在 Isaac Sim 中对十个任务族进行评测，涵盖抽屉任务、关系型选择、分类与装箱、质检、恢复，以及不可行或含糊的请求（附录~\ref{app:embodied_orch}）。VLO 的总体成功率达到在留出 Franka 回合上拥有特权仿真器状态的脚本化教师模型的 92\%，在训练中未见过的 UR10e 机械臂上达到 88\%，两项指标均与教师模型在相同的回合上测量。它正确处理了 23 个不可行或含糊请求中的 22 个，其中包括 16 次澄清中的 15 次以及全部七次拒绝。相比其出发点监督微调检查点，它在九个具身推理基准上的平均分数有所提升，且未损失通用视觉语言性能。将 VLO 与一个能检测打滑、拖拽和短夹扰动的技能监控器结合，可将受扰回合的成功率在已观测随机种子上从 8/20 提升到 18/20，在留出随机种子上从 3/18 提升到 13/18。由此，VLO 与监控器将审慎规划器与快速执行监控器配对起来。
+
+\subsubsection{导航（VLN）}
+\label{sec:embodied_nav}
+
+视觉语言导航要求机器人抵达由自然语言描述的目标，从建筑内部逐步式的路线指令~\citep{anderson2018r2r,ku2020rxr}，到穿越城市街道的方向指引~\citep{chen2019touchdown,patel2026waytrace}。VLN-CE 使用 Habitat 仿真平台~\citep{savva2019habitat} 在连续环境中评测指令跟随能力~\citep{krantz2020vlnce}。扫描和合成的室内场景支撑导航训练与评测~\citep{chang2017matterport3d,ramakrishnan2021hm3d,khanna2024hssd,deitke2022procthor}，而指令生成方法则扩充了可用训练数据~\citep{tan2019envdrop,wang2023scalevln}。若干基于视觉语言模型的导航器将视频观测转换为带有预测距离或旋转角度的运动命令~\citep{zhang2024navid,cheng2025navila}，或转换为固定步长的离散动作~\citep{wei2026streamvln}。其他导航模型使用 MLP 回归头预测航点轨迹~\citep{zhang2026navfom,zhang2026qwenrobotnav}，使用以预测空间目标为条件的扩散策略~\citep{wei2025dualvln,bounhar2026robostralnav}，或自回归解码指向词元后再解码残差量化轨迹码~\citep{lightorigins2026lightnav}。部署系统可以将高层语言规划与低层导航或运动策略结合起来~\citep{shah2022lmnav,cheng2025navila,patel2026waytrace}。我们采用 LightNav-0 在 \lfmvl{} 词表中的接口，并面向机载推理（图~\ref{fig:embodied_nav}）。
+
+\begin{figure}[t]
+\centering
+\input{zh/figures/embodied_nav}
+\caption{\textbf{导航。} R2R val-unseen 回合 1600 第 65 步的一次决策（Matterport3D；指令结尾为“停在第一把餐椅的左侧”）。两个单元词元都选中了餐椅旁的单元（橙色），残差码则解码为十个 SE(2) 航点（附录~\ref{app:embodied_nav} 中的式~\ref{eq:embodied_nav}），绘制在当前帧上（左侧，蓝色；插图为单元网格）以及在自顶向下、机器人坐标系下的一、二、三个码的情形中。}
+\label{fig:embodied_nav}
+\end{figure}
+
+\paragraph{方法。} 输入包括指令、机器人机身半径，以及标注了帧龄的采样 RGB 帧历史，其中较新的帧采用更高分辨率。每次决策，包括最后一次决策，都由五个词元组成。第一个词元是 $48\times27$ 图像网格上的一个可达性单元，标记即将到来路径上最远的可见位姿；或者它也可以是四个特殊词元之一（rotate left、rotate right、stop、none）。第二个词元是目标所在单元（当目标在视野内时），否则为 none 词元。最后三个是残差码，解码为一条由十个航点组成的轨迹，每一点都是前一航点坐标系下的相对 SE(2) 位姿（附录~\ref{app:embodied_nav} 中的式~\ref{eq:embodied_nav}）。相邻航点之间至少相隔 0.25\,m 或 $15^\circ$，因此一条向前轨迹约跨越 2.5\,m。解码方式及其加权特征空间沿用 LightNav-0~\citep{lightorigins2026lightnav}；我们通过对专家轨迹进行残差 $k$-means 聚类拟合得到自己的码本。768 个码词元、1,296 个单元词元和四个特殊词元共占用 2,068 个未使用的词表行，且不增加任何层。控制跟随轨迹码进行，仍保持连续。速度控制器将第一个运动航点转换为一个持续 0.1\,s 步长的命令 $(v,\omega)$，模型再根据下一观测重新规划，充当滚动时域规划器。当模型输出指定的停止码，或一条保持在起始点 5\,cm 与 $3^\circ$ 之内的轨迹时，智能体停止。全部参数在 72 GPU 小时内用来自 74,600 个仿真回合的 2.8M 次决策微调而成，这些决策由一个考虑净空的专家规划器标注（附录~\ref{app:embodied_nav}）。
+
+\paragraph{结果。} 我们使用连续速度控制、500 步预算以及表~\ref{tab:embodied_nav} 的严格协议（附录~\ref{app:embodied_nav}），对 R2R-CE 和 RxR-CE（英文）每个 val-unseen 划分中采样的 1,000 个回合进行评测：禁用贴墙滑动，且仅当智能体自行在距离目标 3\,m 以内停下时回合才算成功。我们的模型在 R2R 上达到 53.1\% 的成功率，在 RxR 上达到 43.0\%（表~\ref{tab:embodied_nav}）。作为参考点，LightNav-0 使用其发布权重在同一运行框架下的相同回合上达到 44.9\% 和 23.9\%。在它自身更为宽松的协议下，同一运行框架复现了 LightNav 报告的结果（附录~\ref{app:embodied_nav}），因此这一对比刻画的是严格设定，而非对两个模型排序。在 Jetson AGX Orin 上使用 TensorRT、FP16 推理时，我们的模型在最大输入 14 帧的情况下以约 2.6\,Hz 更新航点轨迹（每次查询 380\,ms），目前尚未缓存相邻查询共享帧的编码。
+
+\begin{table}[tb]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lr cccc cccc@{}}
+\toprule
+ & & \multicolumn{4}{c}{R2R-CE val-unseen} & \multicolumn{4}{c}{RxR-CE val-unseen (en)} \\
+\cmidrule(lr){3-6}\cmidrule(l){7-10}
+ & 参数量 & SR$\uparrow$ & SPL$\uparrow$ & NE$\downarrow$ & OSR$\uparrow$ & SR$\uparrow$ & SPL$\uparrow$ & NE$\downarrow$ & OSR$\uparrow$ \\
+\midrule
+LightNav-0（参考） & 4B & 44.9 & 43.4 & 5.39 & 46.2 & 23.9 & 23.0 & 9.02 & 25.8 \\
+\lfmvl{}（ours） & 1.9B & 53.1 & 42.8 & 4.83 & 64.6 & 43.0 & 31.9 & 6.63 & 56.4 \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{val-unseen 上的导航。} 结果来自每个划分 1,000 个回合、严格协议下的评测：连续控制、不允许贴墙滑动，且仅当智能体自行停止时才计为成功（LightNav-0 的评测允许滑动，并在预算耗尽时计入一次停止）。SR：成功率；SPL：按路径长度加权的成功率；NE：与目标的最终距离（m）；OSR：oracle 成功率。}
+\label{tab:embodied_nav}
+\end{table}
+
+\subsubsection{操作（VLA）}
+\label{sec:embodied_manip}
+
+视觉语言动作（VLA）模型将底层控制置于预训练视觉语言模型的视觉与语言知识基础之上。RT-2 和 OpenVLA 以离散词元形式输出动作~\citep{zitkovich2023rt2,kim2024openvla}，后续工作则用频域空间分词器压缩这些动作~\citep{pertsch2025fast}，或将动作写为纯文本~\citep{goyal2025vla0}。最近大多数通用模型转而借助流匹配或扩散动作专家生成连续动作块~\citep{black2024pi0,pi2025pi05,pi2026pi07,nvidia2025gr00tn1,nvidia2026gr00tn17}，而用一个简单的回归头并行解码动作块也已被证明快速且具有竞争力~\citep{kim2025openvlaoft,ye2026starvla}。汇总的多本体数据支撑跨机器人的泛化~\citep{oxe2023openx,octo2024,zheng2025xvla}，而更小的模型~\citep{shukor2025smolvla,wang2025vlaadapter,reuss2025flower}以及隐藏延迟的执行方式~\citep{black2025rtc}则提升了在机器人上的效率。我们将单次并行解码与多本体训练结合在一个 2B 视觉语言模型中（图~\ref{fig:embodied_manip}）。
+
+\paragraph{方法。} 提示词包含一个本体标签、指令、本体感知状态、一或两个 $256\times256$ 相机视角（每个 64 个词元），以及标准因果掩码下的八个动作查询词元。查询的最后一层隐藏状态经过一个共享残差 MLP（两个宽度为 4096 的模块）和一个按本体区分的输出层，在一次前向过程中为八个动作块步长中的每一步给出 32 个原始输出。本体感知既以文本形式进入——每个维度离散化为 256 个分箱——也通过一个零初始化的按本体区分的投影 $W_e\mathbf s+\mathbf b_e$ 进入，该投影加到占位符词元的嵌入上。在训练中，两条路径以概率 0.3 一起被丢弃，从而抑制对本体感知状态的过度依赖。连续动作维度按来源归一化到 $[-1,1]$，夹爪维度二值化为张开或闭合，全部维度填充到 32 维。我们对连续维度使用 L1 损失，如 OpenVLA-OFT~\citep{kim2025openvlaoft} 所做；对夹爪 logits 使用二元交叉熵，并掩蔽填充维度以及回合结束之后的步长（附录~\ref{app:embodied_manip} 中的式~\ref{eq:embodied_manip}）。一个检查点在约 170 GPU 小时内用来自 15 种本体（从单臂到人形机器人）的约 436,000 个回合训练而成（附录~\ref{app:embodied_manip}）。
+
+\begin{figure}[t]
+\centering
+\input{zh/figures/embodied_manip}
+\caption{\textbf{操作。} LIBERO-Long 一次 rollout 第 200 步的一次决策（场景：智能体视角输入）。本体（青色部分）在占位符词元 $\langle s\rangle$ 处加入投影后的本体感知状态 $W_e\mathbf s$，并选择 15 个输出层之一（附录~\ref{app:embodied_manip}）；右侧为接下来的八个归一化动作（深色夹爪表示闭合；填充部分已掩蔽）。虚线青色：新增或重新用途的参数。}
+\label{fig:embodied_manip}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{3.1pt}
+\begin{tabular}{@{}llr ccccc c@{}}
+\toprule
+ & & & \multicolumn{5}{c}{LIBERO} & RoboCasa \\
+\cmidrule(lr){4-8}
+模型 & 检查点 & 参数量 & Spatial & Object & Goal & Long & 平均 & GR1 \\
+\midrule
+SmolVLA~\citep{shukor2025smolvla} & LIBERO & 0.45B & 90.0 & 96.0 & 92.0 & 71.0 & 87.3 & -- \\
+StarVLA-$\alpha$~\citep{ye2026starvla} & 4 个基准 & 2B & -- & -- & -- & -- & 97.8 & 50.7 \\
+GR00T N1~\citep{nvidia2025gr00tn1} & GR1 & 2.2B & -- & -- & -- & -- & -- & 49.3 \\
+$\pi_{0.5}$~\citep{pi2025openpi} & LIBERO & 3.3B & 98.8 & 98.2 & 98.0 & 92.4 & 96.9 & -- \\
+GR00T N1.7~\citep{nvidia2026gr00tn17} & 每个套件单独训练；GR1 & 3B & 97.5 & 98.5 & 97.5 & 94.5 & 97.0 & 44.5 \\
+OpenVLA-OFT~\citep{kim2025openvlaoft} & 每个套件单独训练 & 7B & 97.6 & 98.4 & 97.9 & 94.5 & 97.1 & -- \\
+\midrule
+\lfmvl{}（ours） & 15 种本体 & 1.96B & 97.6 & 98.2 & 97.6 & 91.2 & 96.2 & 45.7 \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{操作成功率（\%）。} \emph{检查点}：最终训练数据（标注处每个 LIBERO 套件一个检查点）；若干基线模型从更广泛的机器人预训练出发。已发表结果，每个任务 10--200 个评测回合（我们：50 个）；GR00T N1 每个任务使用 300 个 GR1 示范；StarVLA-$\alpha$ 2B：规模消融。}
+\label{tab:embodied_manip}
+\end{table}
+
+\paragraph{结果。} 我们的单一检查点在 LIBERO 的 Franka 机械臂和 RoboCasa 的 GR1 人形机器人上评测，仅切换本体选择，每个任务 50 个回合。如惯例，训练混合中包括两个基准的训练划分。我们不使用实时分块~\citep{black2025rtc} 对模型进行评测。模型在四个 LIBERO 套件上达到 96.2\% 的平均成功率~\citep{liu2023libero}，在 24 个 RoboCasa-GR1 桌面任务上达到 45.7\%~\citep{nvidia2025gr00tn1,nasiriany2024robocasa}。表~\ref{tab:embodied_manip} 中大多数已发表模型（0.45B 到 7B 参数）的微调均针对单个基准或套件。我们的检查点针对 15 种本体训练（作为通用模型的 StarVLA-$\alpha$ 针对五种），在约 170 GPU 小时内、且从一个没有先前动作训练的视觉语言模型出发训练而成；在 LIBERO 上与 2--7B 模型相差 1.6 个百分点以内，在 RoboCasa-GR1 上处于已发表结果的范围之内。在 Jetson AGX Orin 上使用 TensorRT、FP16 推理时，模型在 50\,ms 以内生成一个动作块，远低于一个动作块所需的 0.4\,s 执行时间。
+
+\subsubsection{小结与展望}
+\label{sec:embodied_summary}
+
+通过从单一监督微调检查点高效计算地训练，\lfmvl{} 分别成为 VLO、VLN 和 VLA 模型，初步表明紧凑型视觉语言模型是机器人控制层级中切实可行的起点。下一步工作包括将三个模型组合起来、由 VLO 将其余两个模型作为工具调用，用来自下层级的反馈训练 VLO，并扩大 VLA 的规模。

@@ -1,0 +1,20 @@
+\begin{table}[!htb]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{l c l l c}
+\toprule
+\textbf{模型} & \textbf{参数量} & \textbf{输入} & \textbf{输出} & \textbf{上下文长度} \\
+\midrule
+\base{}  & 1.73B & 文本 & 文本 & 256K \\
+\lfmtext{} & 1.73B & 文本 & 文本、工具调用 & 256K \\
+\lfmvl{} & 1.92B & 文本、图像、视频 & 文本、工具调用 & 128K \\
+\lfmaudio{} & 2B & 文本、音频（16\,kHz） & 文本、语音（24\,kHz）、工具调用 & 32K \\
+\lfmomni{} & 2.17B & 文本、图像、视频、音频 & 文本、语音（24\,kHz）、工具调用 & 32K \\
+d1-2B & 1.92B & 文本/JSON、图像、视频 & 带概率的类型化答案 & 128K \\
+d1-Omni-2B & 2.17B & 文本/JSON、图像、视频、音频 & 带概率的类型化答案 & 128K \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{已发布的 LFM3 检查点：基础模型与六个后训练模型。}参数量与上下文长度为已发布检查点的数值。\lfmvl{} 由 1.73B 参数的语言模型、164M 参数的视觉编码器与 25M 参数的投影器组成。}
+\label{tab:family}
+\end{table}

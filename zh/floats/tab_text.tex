@@ -1,0 +1,8 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\resizebox{\linewidth}{!}{\input{zh/tables/text_main}}
+\caption{\textbf{\lfmtext{} 的评测结果。}SFT、混合强化学习和 MOPD 列为 \lfmtext{} 的早期检查点，智能体强化学习列为正式发布的模型。每行在已发布模型中的最高分以粗体标出，次高分以下划线标出。所有模型均由 Liquid AI 评测，并以相同方式提供服务（vLLM、BF16、完整上下文长度）。对于 AA-Omniscience，我们报告该指数及其准确率与非幻觉率两个组成部分。该指数对正确答案计 $+1$，错误答案计 $-1$，弃答计 $0$，并缩放至 $[-100,100]$。非幻觉率为未答对的问题中模型未给出错误答案的比例。各基准测试的参考文献列于附录~\ref{app:benchrefs}。}
+\label{tab:text}
+\end{table}

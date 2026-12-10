@@ -1,0 +1,71 @@
+\section{主干网络架构}
+\label{sec:arch}
+
+第~\ref{sec:search}~节所描述的搜索将门控短卷积保留为最常见的算子，共 13 层（共 24 层）。为了在不减慢长上下文推理的前提下提升能力，我们以滑动窗口注意力（SWA）替换了部分卷积层；在我们比较的次二次序列算子~\citep{fichtl2026challenging} 中，这在质量与速度之间取得了最佳折衷。我们仅在下文所述的其他改动（即逐头注意力门控、部分旋转位置嵌入（RoPE）与夹心归一化）能够在不显著增加速度成本的情况下改善质量或稳定性时才予以保留。按参数量归一化后，\lfmtext{} 在短提示下的解码速度与 LFM2-1.2B 相当，在上下文包含 8K 个词元时则快约 25\%；该结果是在从 Raspberry Pi 5 到云端 CPU 的七个 CPU 与端侧 GPU 目标上取平均得到的（\texttt{llama.cpp}，Q4\_0，批大小为 1）。
+
+\subsection{三混合主干网络}
+\label{subsec:backbone}
+
+\input{zh/floats/fig_layout}
+
+\paragraph{布局。}该主干网络共有 24 层（图~\ref{fig:layout}）。每一层都先应用一个序列算子，再应用一个 SwiGLU 前馈网络（FFN）~\citep{shazeer2020glu}。这里共有三种算子：13 层采用门控短卷积，5 层采用滑动窗口 GQA，6 层采用全局 GQA。卷积占据前两个位置以及此后每隔一个的位置，因此没有任何两个注意力层相邻。注意力层则在全局注意力与滑动窗口注意力之间交替。
+
+\paragraph{门控短卷积。}该卷积算子是 LFM2 模块~\citep{liquid2025lfm2} 的核更长版本。对于输入序列 $\mathbf{h}\in\mathbb{R}^{L\times d}$，
+\begin{equation}
+(\mathbf{B},\mathbf{C},\tilde{\mathbf{h}})=\mathrm{Linear}_{\text{in}}(\mathbf{h}),\qquad
+\mathbf{z}=\mathrm{Conv}_k(\mathbf{B}\odot\tilde{\mathbf{h}}),\qquad
+\mathbf{o}=\mathrm{Linear}_{\text{out}}(\mathbf{C}\odot\mathbf{z}),
+\end{equation}
+其中 $\mathrm{Linear}_{\text{in}}:\mathbb{R}^d\to\mathbb{R}^{3d}$ 在每个位置上应用，$\mathrm{Conv}_k$ 是核大小为 $k$ 的因果深度可分离卷积，$\odot$ 表示逐元素乘法。LFM3 采用 $k=7$，而 LFM2 中为 $k=3$。解码期间，每个卷积层只缓存最近的 $k-1=6$ 个输入。
+
+\paragraph{注意力。}两种注意力均为分组查询注意力~\citep{ainslie2023gqa}，包含 $H=16$ 个查询头、$G=4$ 个键值头，头维度为 $d_h=128$。查询与键使用 RMSNorm 按头归一化（QK-Norm）~\citep{dehghani2023scaling}。设 $\mathbf{x}_t$ 为第 $t$ 个位置上该层的归一化输入，$g(h)$ 为查询头 $h$ 所属的键值组。头 $h$ 的计算方式为
+\begin{equation}
+\mathbf{a}_t^{(h)}=\sum_{s\in\mathcal{S}(t)}\operatorname{softmax}_s\!\left(\frac{\big(R_t\,\mathbf{q}_t^{(h)}\big)^{\!\top}R_s\,\mathbf{k}_s^{(g(h))}}{\sqrt{d_h}}\right)\mathbf{v}_s^{(g(h))},
+\qquad
+\mathcal{S}(t)=\begin{cases}\{s : s\le t\} & \text{global},\\ \{s : t-W< s\le t\} & \text{sliding window},\end{cases}
+\end{equation}
+其中窗口大小为 $W=256$，旋转矩阵 $R_t$~\citep{su2024roformer} 对应 RoPE。
+
+\paragraph{逐头门控注意力。}在输出投影之前，每个头的输出乘以一个由该层输入计算得到的标量 sigmoid 门控：
+\begin{equation}
+\mathbf{o}_t=W_O\big[\,\gamma_t^{(1)}\mathbf{a}_t^{(1)},\,\dots,\,\gamma_t^{(H)}\mathbf{a}_t^{(H)}\big],\qquad \gamma_t^{(h)}=\sigma\big(\mathbf{w}_h^{\top}\mathbf{x}_t\big).
+\end{equation}
+该门控每层仅增加 $d\cdot H$ 个参数。有了门控，无内容可贡献的注意力头可以自行关闭（$\gamma\to 0$），而不必将其注意力放在一个信息量不足的词元上。\citet{bondarenko2023quantizable} 将这类空操作行为与大幅激活离群值联系起来，这类离群值会使低比特量化更加困难；\citet{qiu2025gated} 则报告称，对注意力输出进行门控可以改善训练稳定性。这两种效应都对 LFM3 至关重要：训练需要稳定性，并且在端侧部署时常用的低比特格式中需要更少的激活离群值（第~\ref{sec:deployment}~节）。
+
+\paragraph{全局层中的部分 RoPE。}全局层使用基数为 $10^{6}$ 的旋转位置嵌入，但只作用于每个头的一半。频率最高的 32 对频率保持全维度 RoPE 的频率，频率最低的 32 对则不旋转，因此每个头的一半是从内容本身而非距离来比较查询与键的。这遵循 \citet{barbero2025round} 的做法；他们观察到 RoPE 中最低的频率大多充当语义通道，移除这类频率可能带来帮助。类似的部分旋转形式（即只对每个头的一部分应用 RoPE）还被用于 GPT-NeoX~\citep{black2022gptneox}、Qwen3.5~\citep{qwen2026qwen35} 与 Gemma 4~\citep{gemma2026gemma4}。滑动窗口层使用基数为 $10^{4}$ 的全 RoPE。
+
+\paragraph{夹心归一化。}每个算子与每个 FFN 都在其输入端和输出端进行归一化~\citep{ding2021cogview}：
+\begin{equation}
+\mathbf{u}=\mathbf{h}+\mathrm{N}_2\big(\mathrm{Mixer}(\mathrm{N}_1(\mathbf{h}))\big),\qquad
+\mathbf{h}'=\mathbf{u}+\mathrm{N}_4\big(\mathrm{FFN}(\mathrm{N}_3(\mathbf{u}))\big).
+\end{equation}
+这里每个 $\mathrm{N}_j$ 都是带有各自缩放参数的 RMSNorm~\citep{zhang2019root}，而 $\mathrm{Mixer}$ 就是卷积算子或注意力算子。对每个子层的输出进行归一化可以控制每次残差更新的幅度，从而使激活在整个深度上保持良好的尺度。在语言模型头之前还有一个最终的 RMSNorm，该头的权重与输入嵌入绑定。
+
+\paragraph{KV 缓存。}只有 6 个全局层保留随上下文增长的缓存，在 16 位精度下每个词元需 12\,KiB；尽管多了八层，这与 LFM2-1.2B 相同（表~\ref{tab:arch}）。因此，完整的 128K 词元上下文需要 1.6\,GB 的 KV 缓存。这与 Qwen3.5-2B 相当（其 24 层中有 18 层使用线性注意力），并且少于 Qwen3.5-4B 与 MiniCPM5-2B~\citep{openbmb2026minicpm5} 所需的 4.3\,GB 和 5.6\,GB。所有数值均由公开的模型配置按 16 位精度计算得出。用 \texttt{llama.cpp} 在 Apple M5 Max 上测得，上下文在 32K 到 128K 个词元之间的峰值内存增量为：\lfmtext{} 每词元 14.1\,KiB，Qwen3.5-4B 为 34.1\,KiB，MiniCPM5-2B 为 44.2\,KiB；每种情况下都比 KV 缓存多 2.1 到 2.2\,KiB（图~\ref{fig:edge_long}）。滑动窗口层与卷积层则只保留一个小型固定状态。
+
+\paragraph{分词器。}LFM3 使用随 LFM2.5-8B-A1B 引入的 128K 条目字节级 BPE 词表~\citep{liquid2026tokexp}。该词表是在 65K 条目的 LFM2 分词器合并结果的基础上、利用多语言语料继续合并构建的。英文与代码的压缩效果与之前一样好，而在 LFM2 分词器中被切成许多片段的语言现在需要的词元远少得多：例如印地语少 $2.4\times$，泰语少 $4.0\times$。\base{} 使用该词表进行预训练。LFM3 文本模型支持 16 种语言：英语、阿拉伯语、中文、法语、德语、意大利语、日语、韩语、葡萄牙语、西班牙语、越南语、泰语、印度尼西亚语、印地语、俄语与波兰语。
+
+\input{zh/floats/tab_arch}
+
+\paragraph{配置。}表~\ref{tab:arch} 列出了超参数。在 1.73B 个参数中，绑定嵌入矩阵占 262M，FFN 占 1.13B，卷积算子占 218M，注意力算子占 116M。与 LFM2-1.2B 相比，LFM3 多了八层，查询头与 KV 头的数量减半但每个头宽一倍，并且每层的 FFN 稍窄（7,680 而非 8,192）。
+
+\subsection{推理性能}
+\label{subsec:inference}
+
+\paragraph{端侧设备。}我们使用 \texttt{llama.cpp}~\citep{gerganov_llama_cpp} 测量 \lfmtext{}，所用为该模型经量化感知蒸馏（QAD；\texttt{LFM3-1.7B-QAD-Q4\_0.gguf}，第~\ref{sec:deployment}~节）训练后发布的 Q4\_0 GGUF 文件，上下文为 32,768 个词元，批大小为 1，生成 100 个词元，并启用 GPU 卸载。三种设备分别为 AMD Ryzen AI Max+ 395（Radeon 8060S 集成 GPU，Vulkan 后端，Windows）、Apple M5 Max（Metal 后端）以及 iPhone 17 Pro（Apple A19 Pro，在基于 \texttt{llama.cpp} 构建的 iOS 应用中运行）。基线模型为 MiniCPM5-2B、Qwen3.5-4B~\citep{qwen2026qwen35}、Qwen3.5-9B 与 Gemma 4 E4B~\citep{gemma2026gemma4}，与质量评测中使用的外部模型相同（第~\ref{subsec:text_eval}~节），全部以 \texttt{llama.cpp} 的 b11744 版本运行。\lfmtext{} 在每台设备上（包括 iOS 应用）都使用 Liquid AI 分支 \texttt{Liquid4All/llama.cpp} 的提交 \texttt{03b8373}；该分支在合并入上游 \texttt{llama.cpp}（b11960 版本）之前加入了 LFM3 支持。
+表~\ref{tab:edge_text} 给出了结果。在三种设备上，\lfmtext{} 的预填充与解码吞吐量最高，峰值内存最低。与每个指标上的最佳基线相比，它预填充快 $2.51$--$2.80\times$，解码快 $1.85$--$2.77\times$，内存使用少 $1.40$--$1.66\times$。其解码优势在手机上最大，在 iPhone 17 Pro 上为 43.7 个词元/秒，而基线为 15.8 个词元/秒。所有基线模型都比 \lfmtext{} 大。与最小的 MiniCPM5-2B（2.5B 个参数）相比，\lfmtext{} 预填充快 $3.3$--$3.7\times$。
+
+\input{zh/floats/tab_edge_text}
+
+\paragraph{长上下文。}表~\ref{tab:edge_text_long} 以 131,072 个词元（128K）的提示重复了端侧测量，图~\ref{fig:edge_long} 则给出了从 4K 到 128K 个词元的峰值内存与解码速度。所有模型的解码速度都会随上下文增长而变慢，而 \lfmtext{} 在全部三种设备上的每个长度下解码最快。例如在 M5 Max 上，其相对最佳基线的解码优势从 4K 时的 $1.48\times$ 扩大到 128K 时的 $2.44\times$，内存优势则从 $1.19\times$ 扩大到 $2.16\times$（表~\ref{tab:edge_text_long}）。在 iPhone 17 Pro 上，四个基线在 128K 时均被终止（signal 9），而 Qwen3.5-9B 在 64K 时即已被终止。\lfmtext{} 可运行长达完整 262,144 个词元的提示，峰值内存为 5.24\,GB。
+
+\input{zh/floats/tab_edge_text_long}
+
+\input{zh/floats/fig_edge_long}
+
+\paragraph{GPU 服务。}图~\ref{fig:gpu_text}a 给出了在单个 NVIDIA B300 上以 SGLang 0.5.22（包含 LFM3 支持）~\citep{zheng2024sglang} 以 BF16 服务时的输出吞吐量。请求包含 1,024 个输入词元与 256 个输出词元，每个点为三次运行的均值。\lfmtext{} 在从 1 到 1,024 的每个并发级别下吞吐量均为最高。在 1,024 个并发请求下，它每秒产生 41,710 个输出词元，合每天 3.6 十亿个词元。基线分别达到 32,170 个词元/秒（MiniCPM5-2B）、16,050（Gemma 4 E4B）、14,160（Qwen3.5-4B）与 10,140（Qwen3.5-9B）。
+
+\paragraph{负载下的延迟。}图~\ref{fig:gpu_text}b--c 给出了在单个 NVIDIA B200 上、随机流量下请求速率不断升高时的p95端到端延迟。这些面板比较的不只是模型，还有服务系统：\lfmtext{} 由 Liquid 的实时推理流水线（RIPL）~\citep{liquid2026lowlatency} 提供服务，基线则使用 vLLM。请求以泊松过程到达，以模拟独立用户的突发流量。当 p95 延迟在整个运行期间无限增长（因为请求到达速度超过引擎完成速度）时，我们认为该服务系统已饱和。对于包含 128 个输入词元与 64 个输出词元的短请求，\lfmtext{} 在高达 600 个请求/秒时仍保持在 158\,ms 或以下。在该速率下，MiniCPM5-2B 为 845\,ms，其他基线则已饱和。对于包含 1,024 个输入词元与 256 个输出词元的长请求，\lfmtext{} 在高达 100 个请求/秒时仍保持在 700\,ms 以下，而基线则需要 2.2 到 20.3\,s 或已饱和。
+
+\input{zh/floats/fig_gpu_text}
+

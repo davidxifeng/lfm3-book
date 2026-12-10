@@ -1,0 +1,25 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  box/.style={rectangle, rounded corners=2pt, draw=black!70, line width=0.5pt, align=center, minimum height=0.8cm},
+  arrow/.style={-{Stealth[length=1.6mm]}, line width=0.5pt},
+]
+\node[box, fill=black!4, minimum width=1.6cm] (mic) at (0,0.9) {16\,kHz 音频\\128 维 log-mel，10\,ms};
+\node[box, fill=liquidlavender!35, minimum width=2.6cm] (enc) at (2.95,0.9) {因果音频编码器\\$8\times$ 卷积下采样\\+ 17 层 LFM（SWA，卷积）};
+\node[box, fill=white, minimum width=1.3cm] (proj) at (5.55,0.9) {MLP\\投影器};
+\node[box, fill=black!4, minimum width=1.6cm] (txt) at (5.55,-0.6) {文本词元};
+\node[box, fill=liquidpurple!12, draw=liquidpurple, minimum width=2.2cm, minimum height=2.1cm] (lm) at (8.05,0.15) {LFM3\\主干网络\\（1.73B）};
+\node[box, fill=white, minimum width=1.5cm] (head) at (10.65,1.0) {LM 头\\文本、工具调用};
+\node[box, fill=liquidlavender!35, minimum width=1.5cm] (depth) at (10.65,-0.7) {深度解码器\\12 个码本};
+\node[box, fill=liquidlavender!35, minimum width=1.6cm] (codec) at (13.0,-0.7) {LiquidCodec\\解码器};
+\node[box, fill=black!4, minimum width=1.3cm] (spk) at (13.0,0.75) {24\,kHz\\语音};
+\draw[arrow] (mic) -- (enc); \draw[arrow] (enc) -- (proj); \draw[arrow] (proj.east) -- (lm.west |- proj.east);
+\draw[arrow] (txt.east) -- (lm.west |- txt.east);
+\draw[arrow] (lm.east |- head.west) -- (head.west); \draw[arrow] (lm.east |- depth.west) -- (depth.west);
+\draw[arrow] (depth) -- (codec); \draw[arrow] (codec) -- (spk);
+\draw[arrow, dashed, black!60] (depth.south) -- ++(0,-0.45) -| node[pos=0.25, below, font=\tiny] {生成帧反馈为 12 个码本嵌入之和} (lm.south);
+\end{tikzpicture}
+\caption{\textbf{\lfmaudio{} 架构。}输入音频经因果编码为 80\,ms 词元。生成语音是以每秒 12.5 帧、每帧包含 12 个 LiquidCodec 码组成的序列，由一个小型双向深度解码器根据主干网络的隐藏状态预测。}
+\label{fig:audio_arch}
+\end{figure}

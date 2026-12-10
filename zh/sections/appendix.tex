@@ -1,0 +1,460 @@
+\section{文本评测细节}
+\label{app:text_eval}
+
+表~\ref{tab:text} 中的所有模型均使用 vLLM 以 BF16 在其完整上下文长度下提供服务。除下文列明者外，评测采用温度 0.6 和 top-$p$ 0.95，且不另设输出上限，仅受上下文长度限制。智能体评测与编程评测在表~\ref{tab:text} 括号中标注的运行框架内进行。
+
+\begin{itemize}
+  \item \textbf{BFCL V4}~\citep{patil2025bfcl}：贪心解码，输出 token 上限为 32,768。
+  \item \textbf{ToolSandbox}~\citep{lu2024toolsandbox}：贪心解码，每轮上限为 1,024 个 token。
+  \item \textbf{LiveClaw}：OpenClaw 智能体，每轮上限为 8,192 个 token。
+  \item \textbf{Claw-Eval}：贪心解码，每个任务进行 3 次试验。我们报告平均值和 pass\textasciicircum{}3，即在全部三次试验中均已解决的任务比例~\citep{yao2024taubench}。
+  \item \textbf{BrowseComp-Plus}：OpenClaw 智能体，贪心解码，每轮上限为 8,192 个 token。
+  \item \textbf{WebArena-Verified}~\citep{zhou2024webarena}：上限为 40 步。
+  \item \textbf{MCP-Atlas}：上限为 256 轮。
+  \item \textbf{EnterpriseOps-Gym} 和 \textbf{AutomationBench}：上限为 50 轮。
+  \item \textbf{SWE-bench}~\citep{jimenez2024swebench} Verified 和 Multilingual：OpenCode 智能体，上限为 250 轮。
+  \item \textbf{Terminal-Bench 2.1}：OpenCode 智能体，上限为 100 轮。
+\end{itemize}
+{\sloppy IFStruct 是我们的结构化输出指令遵循基准测试，已在 \url{https://huggingface.co/datasets/LiquidAI/ifstruct-v1.0} 发布。所有文本基准测试的参考文献见附录~\ref{app:benchrefs}。\par}
+
+\section{训练与部署的更多细节}
+\label{app:details}
+
+本附录汇总了正文概述的数据配比、超参数和文件清单。
+
+\paragraph{文本模型。}表~\ref{tab:mixed_rl_data} 给出了混合强化学习数据的领域构成（第~\ref{subsec:mixed_rl}~节）。表~\ref{tab:posttrain_results} 和表~\ref{tab:posttrain_length} 给出了每个后训练阶段后的得分与平均回复长度（第~\ref{subsec:text_eval}~节）。
+
+\input{zh/floats/tab_mixed_rl_data}
+
+\input{zh/floats/tab_posttrain_results}
+
+\input{zh/floats/tab_posttrain_length}
+
+\paragraph{视觉语言模型。}表~\ref{tab:vl_midtrain_domains}--\ref{tab:vl_rl_settings} 给出了视觉中期训练、SFT 和视觉强化学习的数据配比，以及视觉强化学习的设置（第~\ref{sec:vision}~节）。
+
+\begin{table}[htbp]
+\centering
+\small
+
+\begin{tabular}{@{}lr@{}}
+\toprule
+主要来源领域 & 占比 (\%) \\
+\midrule
+通用视觉、图像描述和多图任务 & 26.4 \\
+文档、OCR、图表和表格 & 18.7 \\
+视觉定位与检测 & 15.1 \\
+多语言与文化理解 & 11.9 \\
+视频理解 & 9.4 \\
+GUI 与网页理解 & 8.4 \\
+空间推理与具身推理 & 6.5 \\
+数学、科学和逻辑推理 & 3.5 \\
+\textbf{总计} & \textbf{100.0} \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{LFM3-VL-2B 多模态中期训练数据配比的领域构成。}按最终配比中的样本计。}
+\label{tab:vl_midtrain_domains}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\small
+
+\begin{tabular}{@{}lr@{}}
+\toprule
+主要来源领域 & 占比 (\%) \\
+\midrule
+通用视觉、图像描述和多图任务 & 32.7 \\
+文档、OCR、图表和表格 & 22.5 \\
+视频理解 & 15.4 \\
+GUI 与网页理解 & 10.6 \\
+视觉定位与检测 & 6.8 \\
+数学、科学和逻辑推理 & 6.5 \\
+多语言与文化理解 & 3.4 \\
+空间推理与具身推理 & 2.0 \\
+\textbf{总计} & \textbf{100.0} \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{LFM3-VL-2B 多模态 SFT 配比的领域构成。}
+按过滤和去重后最终配比中的样本计。}
+\label{tab:vl_sft_domains}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\small
+
+\begin{tabular}{@{}lr@{}}
+\toprule
+主要来源领域 & 占比 (\%) \\
+\midrule
+文档、OCR 和图表 & 26.4 \\
+数学、科学和逻辑推理 & 22.0 \\
+计数、定位和视觉搜索 & 13.7 \\
+视觉知识与识别 & 13.2 \\
+空间推理与视觉谜题 & 12.1 \\
+图像描述与指令遵循 & 10.7 \\
+GUI 理解与动作 & 1.9 \\
+\textbf{总计} & \textbf{100.0} \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{视觉强化学习配比的领域构成。}
+按训练提示计。}
+\label{tab:vl_rl_data}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\small
+
+\begin{tabular}{@{}ll@{}}
+\toprule
+设置 & 值 \\
+\midrule
+算法 & GSPO \\
+优化器 / 学习率 & Muon / $4\times10^{-6}$ \\
+提示 / 每提示的 rollout 数 & 252 / 8 \\
+PPO 小批量大小  & 252 \\
+提示 / 回复上限 & 4,096 / 8,192 个 token \\
+下 / 上裁剪界限 & 0.0003 / 0.0004 \\
+KL 惩罚系数 & 0 \\
+长度奖励 / 过长惩罚 & 无 / 无 \\
+思考 & 启用 \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{视觉强化学习的超参数。}}
+\label{tab:vl_rl_settings}
+\end{table}
+
+\paragraph{音频模型。}表~\ref{tab:audio_mt_sft_data} 给出了音频中期训练和 SFT 的数据配比（第~\ref{subsec:audio_training}~节）。
+
+\begin{table}[htbp]
+\centering
+\small
+
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+类别 & 音频时长（小时） & 中期训练 (\%) & SFT (\%) \\
+\midrule
+语音识别 & 568{,}289 & 38.1 & 10.5 \\
+语音到语音对话 & 299{,}387 & 20.0 & 25.0 \\
+语音翻译 & 138{,}947 & 4.0 & 4.1 \\
+语音合成 & 65{,}004 & 8.0 & 3.2 \\
+工具调用 & 32{,}635 & 5.0 & 34.3 \\
+音频理解 & 18{,}451 & 4.8 & 10.1 \\
+语音到文本推理 & 2{,}675 & -- & 4.3 \\
+纯文本 & 0 & 20.1 & 8.5 \\
+\textbf{总计} & \textbf{1{,}125{,}388} & \textbf{100.0} & \textbf{100.0} \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{LFM3-Audio-2B 按任务类别划分的训练数据配比。}音频时长统计任一阶段所用不同数据集中输入与输出音频的总时长。比例为训练上下文位置中的占比（文本 token 加上以 12.5\,Hz 计的音频帧）。这些占比是按平均条目长度校正后的采样权重。}
+\label{tab:audio_mt_sft_data}
+\end{table}
+
+\paragraph{全模态模型。}图~\ref{fig:omni-data-mix} 给出了全模态中期训练和 SFT 的数据配比，表~\ref{tab:omni-mcq} 列出了口语化多项选择题的样式（第~\ref{sec:omni}~节）。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{images/omni_data_mix.png}
+\caption{\textbf{LFM3-Omni-2B 的数据配比。}全模态中期训练和 SFT 中采样行数的占比。}
+\label{fig:omni-data-mix}
+\end{figure}
+
+\begin{table}[!htb]
+\centering
+
+\small
+\begin{tabular}{@{}lrp{0.62\linewidth}@{}}
+\toprule
+样式 & 占比 (\%) & 示例 \\
+\midrule
+字母选项 & 50 & \emph{男人拿着什么？A，一把伞。B，一只风筝。C，一块冲浪板。D，一架
+相机。} \\
+嵌入问题中 & 30 & \emph{男人拿着一把伞、一只风筝、一块冲浪板，还是一架相机？} \\
+以完整句子形式的选项 & 20 & \emph{男人拿着什么？他可能拿着一把伞。他
+可能拿着一只风筝。\ldots} \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{第一种样式的答案格式}} \\
+\multicolumn{3}{@{}l}{\emph{B。} \quad / \quad \emph{B，一只风筝。} \quad / \quad \emph{一只风筝。} \quad / \quad
+\emph{男人拿着一只风筝。}} \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{口语化多项选择题的样式，以及按每种样式朗读的问题占比。}该
+示例仅作说明。}
+\label{tab:omni-mcq}
+\end{table}
+
+\paragraph{GGUF 文件。}表~\ref{tab:gguf} 列出了各 GGUF 仓库中的量化类型（第~\ref{sec:deployment}~节）。
+
+\input{zh/floats/tab_gguf}
+
+\FloatBarrier
+
+\clearpage
+\section{视觉语言完整结果}
+\label{app:vl}
+
+表~\ref{tab:vl_full_a} 和表~\ref{tab:vl_full_b} 列出了全部 62 个视觉语言基准测试。得分已归一化到 0--100（MME 原始为 0--2800，OCRBench 原始为 0--1000，DocVQA 和 InfographicVQA 原始为 0--1）。RefCOCO-avg 为 RefCOCO（val、testA、testB）、RefCOCO+（val、testA、testB）和 RefCOCOg（val、test）这八个划分上 P@1 的均值。POPE~\citep{li2023pope} 为其对抗、流行和随机子集上的 F1 得分。MMMU-Pro 为含 10 个选项的多项选择变体。代表性基准测试包括 MMMU~\citep{yue2024mmmu}、MMStar~\citep{chen2024mmstar}、MMBench~\citep{liu2024mmbench}、BLINK~\citep{fu2024blink}、DocVQA~\citep{mathew2021docvqa}、ChartQA~\citep{masry2022chartqa}、MathVista~\citep{lu2024mathvista}、ERQA~\citep{team2025geminirobotics}、OpenEQA~\citep{majumdar2024openeqa}、VSI-Bench~\citep{yang2025thinking}、MVBench~\citep{li2024mvbench} 和 Video-MME~\citep{fu2025videomme}。每行最佳结果加粗，次佳结果加下划线（两种 \lfmvl{} 配置按独立条目排名）。
+
+\input{zh/floats/tab_vl_full_a}
+
+\input{zh/floats/tab_vl_full_b}
+
+\section{各训练阶段的视觉语言得分}
+\label{app:vl_stages}
+
+表~\ref{tab:vl_stages}--\ref{tab:vl_stages_part3} 报告了每个视觉语言基准测试在视觉中期训练最后一个检查点之后、SFT 之后，以及视觉强化学习和 MOPD 之后、开启与关闭思考模式下的结果（第~\ref{subsec:vl_eval}~节）。
+
+\begin{table*}[p]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{0.95}
+\setlength{\tabcolsep}{6pt}
+\adjustbox{max width=\textwidth}{%
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{中期训练} & \multicolumn{2}{c}{SFT} & \multicolumn{2}{c}{RL + MOPD} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+基准测试 & 思考 & 不思考 & 思考 & 不思考 & 思考 & 不思考 \\
+\midrule
+\multicolumn{7}{l}{\textbf{通用}} \\
+MME & 79.9 & 73.6 & 86.7 & 78.7 & 86.9 & 76.7 \\
+MMStar & 63.3 & 57.5 & 71.7 & 60.7 & 74.4 & 62.2 \\
+SimpleVQA & 31.0 & 27.4 & 35.2 & 27.7 & 36.3 & 27.7 \\
+SEED-Bench (image) & 76.0 & 75.8 & 78.4 & 76.1 & 78.6 & 76.8 \\
+MMBench (dev EN v1.1) & 75.2 & 74.1 & 83.7 & 76.2 & 86.1 & 76.5 \\
+MMMU (val) & 38.7 & 41.2 & 51.1 & 45.1 & 55.7 & 48.6 \\
+MMMU-Pro & 26.4 & 26.7 & 35.8 & 31.4 & 45.7 & 35.0 \\
+MM-Vet (v1) & 45.7 & 36.7 & 51.3 & 41.1 & 57.4 & 44.3 \\
+MM-IFEval & 51.2 & 42.4 & 58.4 & 50.4 & 72.8 & 54.7 \\
+MuirBench & 48.6 & 54.6 & 62.3 & 58.3 & 66.4 & 61.2 \\
+\textbf{平均} & \textbf{53.6} & \textbf{51.0} & \textbf{61.5} & \textbf{54.6} & \textbf{66.0} & \textbf{56.4} \\
+\addlinespace
+\multicolumn{7}{l}{\textbf{感知}} \\
+BLINK & 64.5 & 67.5 & 67.6 & 64.8 & 71.1 & 68.7 \\
+CountBenchQA & 84.4 & 80.5 & 91.0 & 86.9 & 93.0 & 86.4 \\
+HallusionBench & 54.2 & 51.2 & 64.1 & 53.2 & 65.6 & 52.5 \\
+POPE & 86.5 & 88.3 & 88.0 & 86.3 & 88.7 & 86.2 \\
+PerceptionBench & 28.3 & 28.5 & 33.7 & 27.8 & 37.1 & 28.4 \\
+HR-Bench (4K) & 70.2 & 72.0 & 79.1 & 71.6 & 82.3 & 71.0 \\
+HR-Bench (8K) & 68.2 & 67.0 & 75.3 & 67.8 & 76.2 & 64.9 \\
+ZoomBench（完整图 + 裁剪图平均） & 54.9 & 58.2 & 62.1 & 60.7 & 62.6 & 60.4 \\
+V*Bench & 84.8 & 85.3 & 83.8 & 81.7 & 86.4 & 80.6 \\
+RealWorldQA & 72.2 & 70.5 & 76.3 & 73.9 & 79.3 & 73.1 \\
+CV-Bench & 87.0 & 87.9 & 88.1 & 85.0 & 88.8 & 85.4 \\
+\textbf{平均} & \textbf{68.7} & \textbf{68.8} & \textbf{73.6} & \textbf{69.0} & \textbf{75.6} & \textbf{68.9} \\
+\addlinespace
+\bottomrule
+\end{tabular}
+}
+\caption{\textbf{不同视觉训练阶段下各基准测试的结果（开启与关闭思考）。}得分范围为 0--100。}
+\label{tab:vl_stages}
+\end{table*}
+
+\begin{table*}[p]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{0.95}
+\setlength{\tabcolsep}{6pt}
+\adjustbox{max width=\textwidth}{%
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{中期训练} & \multicolumn{2}{c}{SFT} & \multicolumn{2}{c}{RL + MOPD} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+基准测试 & 思考 & 不思考 & 思考 & 不思考 & 思考 & 不思考 \\
+\midrule
+\multicolumn{7}{l}{\textbf{文档、OCR 与图表}} \\
+DocVQA (val) & 93.6 & 92.8 & 96.2 & 94.9 & 96.7 & 94.9 \\
+TextVQA (val) & 85.6 & 83.9 & 86.2 & 85.4 & 87.9 & 85.8 \\
+OCRBench v1 & 84.3 & 79.7 & 84.6 & 81.6 & 86.3 & 82.2 \\
+OCRBench v2 (En) & 52.4 & 47.1 & 54.6 & 48.0 & 63.5 & 48.1 \\
+ChartQA (test) & 89.4 & 82.7 & 91.7 & 82.0 & 92.7 & 81.4 \\
+InfographicVQA (val) & 71.9 & 64.9 & 82.1 & 69.6 & 86.2 & 70.6 \\
+CharXiv（描述性，val） & 70.1 & 59.6 & 84.9 & 62.7 & 87.5 & 65.5 \\
+CharXiv（推理，val） & 48.3 & 41.1 & 60.5 & 39.3 & 70.2 & 44.5 \\
+\textbf{平均} & \textbf{74.4} & \textbf{69.0} & \textbf{80.1} & \textbf{70.4} & \textbf{83.9} & \textbf{71.6} \\
+\addlinespace
+\multicolumn{7}{l}{\textbf{数学与逻辑推理}} \\
+LogicVista & 35.1 & 33.8 & 46.8 & 33.8 & 60.4 & 30.2 \\
+MATH-Vision (full) & 18.3 & 17.7 & 34.1 & 22.8 & 51.6 & 28.4 \\
+MathVista (mini) & 70.5 & 63.1 & 80.7 & 65.7 & 84.2 & 68.5 \\
+We-Math (testmini, strict) & 33.0 & 19.6 & 53.6 & 19.6 & 68.6 & 20.1 \\
+DynaMath（平均准确率） & 54.1 & 38.5 & 69.2 & 48.2 & 79.2 & 57.7 \\
+\textbf{平均} & \textbf{42.2} & \textbf{34.5} & \textbf{56.9} & \textbf{38.0} & \textbf{68.8} & \textbf{41.0} \\
+\addlinespace
+\multicolumn{7}{l}{\textbf{视觉定位}} \\
+RefCOCO-avg & 87.9 & 83.0 & 89.2 & 85.3 & 90.5 & 87.4 \\
+RefCOCO-M & 93.6 & 88.5 & 94.7 & 92.7 & 95.2 & 92.9 \\
+Point-Bench & 69.9 & 64.5 & 71.9 & 70.3 & 73.8 & 69.6 \\
+RefSpatial-Bench & 35.0 & 43.3 & 46.2 & 35.0 & 49.8 & 40.6 \\
+\textbf{平均} & \textbf{71.6} & \textbf{69.8} & \textbf{75.5} & \textbf{70.8} & \textbf{77.3} & \textbf{72.6} \\
+\addlinespace
+\bottomrule
+\end{tabular}
+}
+\caption{\textbf{续表~\ref{tab:vl_stages} 的训练阶段结果（2/3）。}得分范围为 0--100。}
+\label{tab:vl_stages_part2}
+\end{table*}
+
+\begin{table*}[p]
+\centering
+\scriptsize
+\renewcommand{\arraystretch}{0.92}
+\setlength{\tabcolsep}{6pt}
+\adjustbox{max width=\textwidth}{%
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{中期训练} & \multicolumn{2}{c}{SFT} & \multicolumn{2}{c}{RL + MOPD} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+基准测试 & 思考 & 不思考 & 思考 & 不思考 & 思考 & 不思考 \\
+\midrule
+\multicolumn{7}{l}{\textbf{具身推理}} \\
+EmbSpatial-Bench & 75.1 & 77.6 & 81.6 & 76.7 & 82.9 & 77.1 \\
+ERQA & 40.8 & 40.5 & 48.3 & 42.0 & 48.2 & 40.5 \\
+MindCube (tinybench) & 43.9 & 62.1 & 43.7 & 51.3 & 56.5 & 51.3 \\
+SAT (val + test) & 70.1 & 92.1 & 78.1 & 68.4 & 80.2 & 71.0 \\
+RoboSpatial-Home & 57.1 & 56.9 & 60.3 & 48.3 & 63.4 & 51.4 \\
+Where2Place & 49.9 & 60.5 & 42.7 & 43.5 & 44.9 & 42.8 \\
+OpenEQA（片段记忆，视频） & 66.2 & 59.2 & 74.0 & 63.3 & 76.3 & 66.0 \\
+VSI-Bench & 50.7 & 61.7 & 58.4 & 61.9 & 63.1 & 63.3 \\
+\textbf{平均} & \textbf{56.7} & \textbf{63.8} & \textbf{60.9} & \textbf{56.9} & \textbf{64.4} & \textbf{57.9} \\
+\addlinespace
+\multicolumn{7}{l}{\textbf{GUI 理解}} \\
+ScreenSpot-Pro & 42.1 & 42.0 & 51.2 & 47.1 & 55.5 & 49.3 \\
+ScreenSpot-v2 Desktop & 89.8 & 93.4 & 93.7 & 94.9 & 94.6 & 95.5 \\
+ScreenSpot-v2 Mobile & 88.0 & 89.6 & 91.2 & 93.4 & 92.2 & 91.6 \\
+ScreenSpot-v2 Web & 84.9 & 88.3 & 87.9 & 88.6 & 89.9 & 89.7 \\
+\textbf{平均} & \textbf{76.2} & \textbf{78.3} & \textbf{81.0} & \textbf{81.0} & \textbf{83.1} & \textbf{81.5} \\
+\addlinespace
+\multicolumn{7}{l}{\textbf{视频}} \\
+MVBench & 55.0 & 58.2 & 65.0 & 59.8 & 69.4 & 59.5 \\
+ActivityNet-QA (test) & 65.0 & 60.5 & 70.0 & 56.4 & 71.2 & 59.1 \\
+LVBench & 27.8 & 38.9 & 41.4 & 41.0 & 41.2 & 40.9 \\
+MLVU (dev, M-Avg) & 54.0 & 64.3 & 69.2 & 64.3 & 71.3 & 63.9 \\
+MMVU (val) & 37.3 & 37.3 & 50.4 & 44.5 & 52.9 & 45.1 \\
+MotionBench (dev) & 53.4 & 52.0 & 61.6 & 56.9 & 64.0 & 56.8 \\
+Video-MME（v1，无字幕） & 45.9 & 55.8 & 61.0 & 58.0 & 62.8 & 57.9 \\
+Video-MME（v1，带字幕） & 47.4 & 61.3 & 65.9 & 62.6 & 69.0 & 63.1 \\
+Video-MMMU & 25.8 & 35.7 & 44.0 & 38.8 & 49.6 & 39.3 \\
+\textbf{平均} & \textbf{45.7} & \textbf{51.6} & \textbf{58.7} & \textbf{53.6} & \textbf{61.2} & \textbf{54.0} \\
+\addlinespace
+\multicolumn{7}{l}{\textbf{多语言}} \\
+MMMB & 79.8 & 79.1 & 84.2 & 80.2 & 85.2 & 80.4 \\
+Multilingual MMBench & 69.3 & 69.7 & 79.3 & 70.8 & 83.6 & 72.0 \\
+\textbf{平均} & \textbf{74.6} & \textbf{74.4} & \textbf{81.8} & \textbf{75.5} & \textbf{84.4} & \textbf{76.2} \\
+\addlinespace
+\multicolumn{7}{l}{\textbf{智能体}} \\
+MM-ToolSandbox（部分得分） & 19.7 & 19.4 & 36.0 & 21.4 & 42.5 & 32.9 \\
+\textbf{平均} & \textbf{19.7} & \textbf{19.4} & \textbf{36.0} & \textbf{21.4} & \textbf{42.5} & \textbf{32.9} \\
+\addlinespace
+\textbf{总平均} & \textbf{60.1} & \textbf{60.1} & \textbf{67.6} & \textbf{60.9} & \textbf{71.4} & \textbf{62.1} \\
+\bottomrule
+\end{tabular}
+}
+\caption{\textbf{续表~\ref{tab:vl_stages} 的训练阶段结果（3/3）。}得分范围为 0--100。}
+\label{tab:vl_stages_part3}
+\end{table*}
+
+\section{决策模型：视觉基准测试}
+\label{app:d1}
+
+表~\ref{tab:d1_vision} 列出了 d1 平均值所用的视觉基准测试。每个基准测试均按其选项上的决策读取，每项至多使用 1,000 行。POPE、MME 和 VisualWebBench 已接近饱和。
+
+\input{zh/floats/tab_d1_vision}
+
+\section{服务吞吐量}
+\label{app:gpu}
+
+表~\ref{tab:gpu_text_full} 和表~\ref{tab:gpu_vl_full} 列出了图~\ref{fig:gpu_text}a 和图~\ref{fig:gpu_vl}a 中绘制的输出吞吐量数值（一块 NVIDIA B300、支持 LFM3 的 SGLang 0.5.22、BF16、3 次运行的均值）。
+
+\input{zh/floats/tab_gpu_text_full}
+
+\input{zh/floats/tab_gpu_vl_full}
+
+\clearpage
+\section{全模态与专家模型得分对比}
+\label{app:omni_radar}
+
+\input{zh/floats/tab_omni_radar}
+
+\section{LiquidCodec 架构细节与重构结果}
+\label{app:codec}
+
+\input{zh/floats/tab_codec}
+
+表~\ref{tab:codec} 汇总了 LiquidCodec 的架构与信号处理配置。表~\ref{tab:codec_recon} 列出了第~\ref{subsec:codec}~节概述的重构结果。所有编解码器重构相同的测试语句，Mimi 使用其 32 个码本中的 12 个。
+
+\input{zh/floats/tab_codec_recon}
+
+\section{具身智能体：训练与评测细节}
+\label{app:embodied}
+
+本附录给出了三个具身模型的形式化定义、训练数据和评测细节（第~\ref{sec:embodied}~节）。
+
+\paragraph{训练。}VLO 在其助手轮次上以下一 token 交叉熵进行训练，VLN 模型则在其五个输出 token 上进行训练，提示和观测均被掩码。VLO 适配器保持视觉编码器冻结，并以 AdamW 训练。VLN 和 VLA 模型使用学习率预热和余弦衰减。GPU 小时为每个报告检查点背后各次训练运行的设备小时总和。
+
+\subsection{编排}
+\label{app:embodied_orch}
+
+\paragraph{策略与技能监视器。}在第 $k$ 轮，VLO 接收指令 $x$、交互历史和观测 $o_k=(I_k,s_k)$（由相机图像 $I_k$ 和本体感知状态 $s_k$ 构成），并输出一段思考，随后是一个工具调用或最终消息 $a_k$：
+\begin{equation}
+a_k \sim \pi_\theta\big(\cdot \mid x,\ \{(o_j,a_j,r_j)\}_{j<k},\ o_k\big),
+\label{eq:embodied_orch_policy}
+\end{equation}
+其中 $\pi_\theta$ 为 VLO，$r_j$ 为调用 $a_j$ 的 JSON 结果。当下式成立时，技能监视器 $p_\phi$ 在时刻 $t$ 取消正在运行的技能：
+\begin{equation}
+c_t = \mathbb{1}\big[\,p_\phi(\textsf{yes}\mid q_{\text{stop}},\ \sigma_t,\ I_{t_0},\ I_{t-\Delta},\ I_t)\ \ge\ \tau\ \wedge\ \hat y_t \neq \textsf{as planned}\,\big]
+\label{eq:embodied_orch_stop}
+\end{equation}
+等于一时取消。这里 $\sigma_t$ 为状态记录，$I_{t_0}$、$I_{t-\Delta}$ 和 $I_t$ 分别为技能开始时、$\Delta=0.5$\,s 之前和当前的帧，$q_{\text{stop}}$ 为是否停止的问题，$\hat y_t$ 为监视器基于同一次前向过程，从 \textsf{as planned}、\textsf{dropped}、\textsf{target moved} 和 \textsf{contact} 中评定为最可能的结果。留出评测使用 $\tau=0.8$。
+
+\paragraph{数据与训练。}这 40,247 个训练样本来自 18,300 个机器人片段和 9,000 个辅助样本。在 Isaac Sim~\citep{nvidia2026isaacsim} 中使用 Franka 机械臂、并可访问模拟器特权状态的脚本教师提供了 7,900 个片段（重复后约 20,000 个样本），包括从注入扰动中恢复。将它们的 256 像素渲染图上采样到 512 像素，在匹配对照中使闭环成功率从 300 个片段中的 166 个提高到 196 个。其余数据来自 Panda 和 UR5e 机械臂上约 10,500 条 MuJoCo 轨迹，以及约 9,000 个工具使用、具身推理和指向样本，包括 When2Call~\citep{ross2025when2call}、RoboPoint~\citep{yuan2024robopoint} 和 PixMo-Points~\citep{deitke2024molmo}。我们在语言模型上训练一个秩为 32 的 LoRA 适配器~\citep{hu2022lora}，训练一个 epoch（在单块 MI325X 上为 6.2 GPU 小时），并在 d1-2B 上以秩为 64 的 LoRA 训练监视器（0.2 GPU 小时），训练数据为来自 295 个教师片段的 43,700 行，标签由模拟器事件标注。
+
+\paragraph{评测。}十个任务族各自有 30 个从未出现在训练中的种子，每个种子进行一次 rollout。当最终场景通过任务特定的检查（例如目标位于盘中且其他一切未移动）时，该片段即为成功。对于不可行和含糊的请求，当任何物体都未移动且最终消息准确时即为成功。脚本教师与 VLO 使用相同的种子运行，UR10e 评测则使用该机械臂重复这些种子。监视器的训练、开发和留出片段使用互不相交的种子，扰动在技能运行期间于模拟中施加。具身推理对照对 CV-Bench、EmbSpatial-Bench、ERQA、MindCube、Point-Bench、RefSpatial-Bench、RoboSpatial-Home、SAT 和 Where2Place（附录~\ref{app:benchrefs}）取平均，通用对照对第~\ref{sec:vision}~节 18 个视觉语言基准测试的 256 样本子集取平均，两者均与适配器起始的检查点进行对比。
+
+\subsection{导航}
+\label{app:embodied_nav}
+
+\paragraph{轨迹解码。}残差码 $c_1,c_2,c_3$ 解码为由十个路点组成的轨迹，
+\begin{equation}
+\hat{\boldsymbol\delta} \;=\; \mathbf W^{-1}\sum_{\ell=1}^{3}\mathbf C_\ell[c_\ell],
+\qquad
+\mathbf p_k \;=\; \mathbf p_{k-1}\oplus\hat{\boldsymbol\delta}_k,\quad k=1,\dots,10,\quad \mathbf p_0=\mathbf 0,
+\label{eq:embodied_nav}
+\end{equation}
+其中 $\mathbf C_\ell\in\mathbb R^{256\times30}$ 为第 $\ell$ 层码本，$\hat{\boldsymbol\delta}$ 堆叠了十个相对位姿 $\hat{\boldsymbol\delta}_k=(\Delta x_k,\Delta y_k,\Delta\theta_k)$（以米和弧度计），每个位姿均位于前一路点的坐标系中，因此 $\oplus$ 表示 SE(2) 复合。对角权重 $\mathbf W$ 的选取使得加权空间中的平方距离近似路点位置和朝向的误差，码本通过在专家轨迹上进行残差 $k$-均值拟合于该空间中得到。
+
+\paragraph{数据与训练。}训练集包含 2.8M 个决策，来自扫描和合成室内场景中的 74,600 个模拟片段（均未出现在评测划分中），包含路线跟随、物体目标和点目标指令以及随机化的机器人几何，并另有采样权重占 22\% 的通用视觉语言数据。标签由一个考虑净空的专家规划器提供，在匹配对照中，其使 RxR 的成功率较最短路径标签提高了 11.5 个百分点，同时 R2R 保持不变。我们使用 Muon~\citep{jordan2024muon} 微调全部参数，训练 4,000 步（在八块 MI325X GPU 上为 72 GPU 小时）。
+
+\paragraph{评测。}片段在我们自己的运行框架中于 habitat-sim 内运行，其指标与 VLN-CE 实现一致。每个划分的 1,000 个片段以种子 0 从 R2R-CE val-unseen 和 RxR-CE English val-unseen 中采样，所有模型看到相同的片段。相机以 $480\times270$ RGB 渲染，水平视场角为 $120^\circ$，每步 0.1\,s 时智能体至多移动 0.25\,m、至多转动 $30^\circ$。模拟器等待每次查询，耗尽 500 步预算的片段计为失败。LightNav-0 使用其发布的权重与代码（提交 \texttt{3015508}）运行。在其自身协议下（允许沿墙滑动，运行器在预算结束时默认停止），我们的运行框架在完整 R2R 划分上给出 66.3\%、在相同的 1,000 个 RxR 片段上给出 73.4\%，与其报告的 68.5\% 和 73.6\% 接近。Orin 计时为在搭载 TensorRT 的 Jetson AGX Orin 上、以 FP16 端到端测量包含最大 14 帧的一次查询。
+
+\subsection{操作}
+\label{app:embodied_manip}
+
+\paragraph{动作头与损失。}设动作查询数 $K=8$、填充后的动作维度 $D=32$，训练损失和动作头的原始输出为
+\begin{equation}
+\mathcal L=\frac{\sum_{b,t,d} m_{btd}\big[(1-g_{bd})\,\lvert z_{btd}-a_{btd}\rvert+g_{bd}\,\mathrm{BCE}\big(\sigma(z_{btd}),a_{btd}\big)\big]}{\sum_{b,t,d} m_{btd}},
+\qquad
+\mathbf z_{bt}=W^{\text{out}}_{e_b}\,\mathrm{LN}_{e_b}\big(f_\phi(\mathbf h_{b,q_t})\big),
+\label{eq:embodied_manip}
+\end{equation}
+其中 $b=1,\dots,B$、$t=1,\dots,K$ 和 $d=1,\dots,D$ 分别索引样本、块内步骤和动作维度，$a_{btd}$ 为归一化目标，$e_b$ 为样本 $b$ 的具身形态，$m_{btd}$ 掩码填充维度及片段结束后的步骤，$g_{bd}$ 标记夹爪维度（目标位于 $\{0,1\}$ 中，logits 为 $z_{btd}$）。$\mathbf h_{b,q_t}$ 为查询 $t$ 处的隐藏状态，$f_\phi$ 为共享 MLP，$\mathrm{LN}_e$ 和 $W^{\text{out}}_e$ 为具身形态 $e$ 的输出层。
+
+\paragraph{数据与训练。}一个检查点在 15 种具身形态的演示上训练：单机械臂、移动操作器、双臂平台、手持夹爪和两个双足人形机器人（模拟中的 Fourier GR1、真实与模拟中的 Unitree G1）。数据约跨越 436,000 个片段和 2,400 小时，按样本计 47\% 为模拟数据，来源包括 LIBERO~\citep{liu2023libero}、BridgeData~V2~\citep{walke2023bridgedata}、DROID~\citep{khazatsky2024droid}、RT-1~\citep{brohan2022rt1}、GR00T 模拟数据~\citep{nvidia2025gr00tn1} 和 RoboTwin~2.0~\citep{chen2025robotwin2}。所有权重使用 AdamW 以批量 512 训练 92,000 次更新（在八块 MI325X GPU 上约 170 GPU 小时）。
+
+\paragraph{评测。}LIBERO 使用各套件的 10 个任务及其 50 个固定初始状态、智能体视角和腕部图像，以及本体感知。RoboCasa-GR1 使用 24 个桌面任务、每个任务 50 个片段和第一人称视角。在两者中，模拟器均等待每次查询。Orin 计时在相同设备和运行时上，使用被评测检查点和批量大小为 1 的 LIBERO 输入。GR00T N1.7 的 LIBERO 结果由其仓库中的成功计数（200 个片段中分别为 195、197、195 和 189）计算得出，其给出的百分比略有不同。StarVLA-$\alpha$ 2B 是其模型规模消融实验的通用变体，在 LIBERO、SimplerEnv、RoboTwin~2.0 和 RoboCasa-GR1 上联合训练。
+
+
+\section{基准测试参考文献}
+\label{app:benchrefs}
+
+本附录按各基准测试在本报告中出现的章节分组，列出其来源。
+
+\paragraph{文本模型（表~\ref{tab:text}）。}LiveClaw（LiveClawBench）~\citep{li2026liveclawbench}、Claw-Eval~\citep{claweval2026}、BrowseComp-Plus~\citep{chen2025browsecompplus}、WebArena-Verified（全部 WebArena 任务的审计发布版）~\citep{zhou2024webarena, servicenow2026webarenaverified}、EnterpriseOps-Gym~\citep{malay2026enterpriseops}、AutomationBench~\citep{shepard2026automationbench}、BFCL V4~\citep{patil2025bfcl}、ToolSandbox~\citep{lu2024toolsandbox}、MCP-Atlas~\citep{bandi2026mcpatlas}、$\tau^3$-bench~\citep{yao2024taubench, barres2025tau2, shi2026tauknowledge}、SWE-bench Verified~\citep{jimenez2024swebench}、SWE-bench Multilingual~\citep{swebenchmultilingual2025}、Terminal-Bench 2.1~\citep{terminalbench2026}、LiveCodeBench~\citep{jain2024livecodebench}、LiveCodeBench Pro~\citep{zheng2025lcbpro}、SciCode~\citep{tian2024scicode}、IFEval~\citep{zhou2023ifeval}、IFBench~\citep{pyatkin2025ifbench}、IFStruct~\citep{liquid2026ifstruct}、Multi-IF~\citep{he2024multiif}、GPQA~\citep{rein2024gpqa}、Humanity's Last Exam~\citep{phan2025hle}、AA-Omniscience~\citep{jackson2025aaomniscience}、AA-LCR~\citep{aa2025lcr} 和 RULER~\citep{hsieh2024ruler}。后训练分析（表~\ref{tab:mopd-teachers} 和图~\ref{fig:posttrain_progress}）还采用 GSM8K~\citep{cobbe2021gsm8k}、GSM-Plus~\citep{li2024gsmplus}、MATH-500~\citep{lightman2023letsverify}、MATH Level~5~\citep{hendrycks2021math}、由 MathArena 评测的 AIME 和 HMMT 问题~\citep{dekoninck2026matharena}、OJBench~\citep{wang2025ojbench}、PinchBench~\citep{kilo2026pinchbench}、GDPval~\citep{patwardhan2026gdpval} 和 MMLU-Pro~\citep{wang2024mmlupro}。
+
+\paragraph{视觉语言模型（表~\ref{tab:vl}、表~\ref{tab:vl_full_a} 和表~\ref{tab:vl_full_b}）。}通用与感知：MME~\citep{fu2023mme}、MMStar~\citep{chen2024mmstar}、SimpleVQA~\citep{cheng2025simplevqa}、SEED-Bench~\citep{li2024seedbench}、MMBench~\citep{liu2024mmbench}、MMMU~\citep{yue2024mmmu}、MMMU-Pro~\citep{yue2025mmmupro}、MM-Vet~\citep{yu2024mmvet}、MM-IFEval~\citep{ding2025mmifengine}、MuirBench~\citep{wang2025muirbench}、BLINK~\citep{fu2024blink}、CountBenchQA（基于 CountBench~\citep{paiss2023countbench}）、HallusionBench~\citep{guan2024hallusionbench}、POPE~\citep{li2023pope}、PerceptionBench~\citep{lin2026perceptionbench}、HR-Bench~\citep{wang2025hrbench}、ZoomBench~\citep{wei2026zooming}、V*Bench~\citep{wu2024vstar}、RealWorldQA~\citep{xai2024realworldqa} 和 CV-Bench~\citep{tong2024cambrian}。文档与 OCR：DocVQA~\citep{mathew2021docvqa}、TextVQA~\citep{singh2019textvqa}、OCRBench~\citep{liu2024ocrbench}、OCRBench v2~\citep{fu2024ocrbenchv2}、ChartQA~\citep{masry2022chartqa}、InfographicVQA~\citep{mathew2022infographicvqa} 和 CharXiv~\citep{wang2024charxiv}。数学：LogicVista~\citep{xiao2024logicvista}、MATH-Vision~\citep{wang2024mathvision}、MathVista~\citep{lu2024mathvista}、We-Math~\citep{qiao2025wemath} 和 DynaMath~\citep{zou2025dynamath}。定位与具身推理：RefCOCO~\citep{kazemzadeh2014referitgame, yu2016refcoco}、RefCOCO-M~\citep{moondream2025refcocom}、Point-Bench~\citep{cheng2025pointarena}、RefSpatial-Bench~\citep{zhou2025roborefer}、EmbSpatial-Bench~\citep{du2024embspatial}、ERQA~\citep{team2025geminirobotics}、MindCube~\citep{yin2025mindcube}、SAT~\citep{ray2024sat}、RoboSpatial-Home~\citep{song2025robospatial}、Where2Place~\citep{yuan2024robopoint}、OpenEQA~\citep{majumdar2024openeqa} 和 VSI-Bench~\citep{yang2025thinking}。GUI：ScreenSpot-Pro~\citep{li2025screenspotpro} 和 ScreenSpot-v2~\citep{wu2025osatlas}（扩展自 ScreenSpot~\citep{cheng2024seeclick}）。视频：MVBench~\citep{li2024mvbench}、ActivityNet-QA~\citep{yu2019activitynetqa}、LVBench~\citep{wang2024lvbench}、MLVU~\citep{zhou2025mlvu}、MMVU~\citep{zhao2025mmvu}、MotionBench~\citep{hong2025motionbench}、Video-MME~\citep{fu2025videomme} 和 Video-MMMU~\citep{hu2025videommmu}。多语言：MMMB 和 Multilingual MMBench~\citep{sun2025parrot}。智能体：MM-ToolSandbox（部分）~\citep{ma2026mmtoolsandbox}。
+
+\paragraph{音频与语音（表~\ref{tab:audio}、表~\ref{tab:codec_tts} 和表~\ref{tab:codec_recon}）。}Open ASR Leaderboard~\citep{open-asr-leaderboard}、FLEURS~\citep{conneau2023fleurs}、Seed-TTS-eval~\citep{anastassiou2024seedtts}、UTMOSv2~\citep{baba2024utmosv2}、VoiceBench~\citep{chen2024voicebench}、MMAR~\citep{ma2025mmar}、MMAU~\citep{sakshi2025mmau}、MMAU-Pro~\citep{kumar2026mmaupro}、MMSU~\citep{wang2026mmsu}、URGENT 2024~\citep{zhang2024urgent} 和 LibriSpeech~\citep{panayotov2015librispeech}。编解码器评测使用 SQMOS~\citep{kumar2023torchaudio}、宽带 PESQ~\citep{rix2001pesq}、ViSQOL~\citep{hines2015visqol} 和 ECAPA2 说话人相似度~\citep{casanova2022yourtts, thienpondt2024ecapa2}。
+
+\paragraph{全模态模型（表~\ref{tab:omni-crossmodal-eval}--\ref{tab:omni-audio-eval}）。}Daily-Omni~\citep{zhou2025dailyomni}、WorldSense~\citep{hong2025worldsense}、AV-SpeakerBench~\citep{nguyen2025avspeakerbench} 和 OmniBench~\citep{li2024omnibench}。视觉与音频基准测试见上文。
+
+\paragraph{决策模型（表~\ref{tab:d1}、表~\ref{tab:d1_audio} 和表~\ref{tab:d1_vision}）。}Decision Index~\citep{decisionindex2026}、DecisionBench（Hanno Labs）~\citep{hannolabs2026decisionbench}、Decision Bench（decisionbench.ai）~\citep{decisionbenchai2026}、Fast Decisions~\citep{fastino2026fastdecisions}、JevBench~\citep{standhartinger2026jevbench}、ImajevBench~\citep{imajevbench2026}、WorkflowEvals~\citep{workflowevals2026} 和 Typed Decisions~\citep{typeddecisions2026}。视觉决策还使用 AI2D~\citep{kembhavi2016ai2d}、CountQA~\citep{tamarapalli2025countqa}、MMRB2~\citep{hu2025mmrb2}、MMVP~\citep{tong2024mmvp}、NaturalBench~\citep{li2024naturalbench}、VisualPuzzles~\citep{song2025visualpuzzles}、VisualWebBench~\citep{liu2024visualwebbench} 和 VL-RewardBench~\citep{li2025vlrewardbench}。口语化决策使用 SLURP~\citep{bastianelli2020slurp}、Speech-MASSIVE~\citep{lee2024speechmassive}、FLEURS~\citep{conneau2023fleurs}、ESC-50~\citep{piczak2015esc} 和 Belebele~\citep{bandarkar2024belebele}。

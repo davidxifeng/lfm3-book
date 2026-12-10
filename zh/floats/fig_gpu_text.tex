@@ -1,0 +1,26 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[
+  group style={group size=3 by 1, horizontal sep=1.45cm},
+  width=0.335\linewidth, height=5.0cm,
+  tick label style={font=\scriptsize}, label style={font=\scriptsize}, title style={font=\scriptsize},
+  grid=major, grid style={black!8},
+]
+\nextgroupplot[xmode=log, log basis x=2, xlabel={并发请求}, ylabel={输出词元/s}, title={(a) 吞吐量，1$\times$B300},
+  xtick={1,4,16,64,256,1024}, xticklabels={1,4,16,64,256,1024}, scaled y ticks=false, yticklabel style={/pgf/number format/fixed, /pgf/number format/1000 sep={,}},
+  legend to name=gputextlegend, legend columns=5, legend style={font=\scriptsize, draw=none, /tikz/every even column/.append style={column sep=8pt}}]
+\input{tables/gpu_text_plot}
+\nextgroupplot[xmode=log, ymode=log, xlabel={请求速率（req/s）}, ylabel={p95 延迟（s）}, title={(b) 输入 128 / 输出 64，1$\times$B200},
+  xtick={10,20,50,100,200,500,1000}, xticklabels={10,20,50,100,200,500,1K}, ytick={0.1,0.2,0.5,1,2,5}, yticklabels={0.1,0.2,0.5,1,2,5}]
+\input{tables/lat_text_0}
+\nextgroupplot[xmode=log, ymode=log, xlabel={请求速率（req/s）}, title={(c) 输入 1,024 / 输出 256，1$\times$B200},
+  xtick={10,20,50,100,200}, xticklabels={10,20,50,100,200}, ytick={0.5,1,2,5,10,20}, yticklabels={0.5,1,2,5,10,20}]
+\input{tables/lat_text_1}
+\end{groupplot}
+\end{tikzpicture}
+
+\ref*{gputextlegend}
+\caption{\textbf{\lfmtext{} 在数据中心 GPU 上的服务性能。}（a）单个 B300 上输出吞吐量随并发度变化（SGLang、BF16、1,024 输入 / 256 输出词元，3 次运行均值）。（b、c）随机流量下单个 B200 上两种请求形态的 p95 端到端延迟。\lfmtext{} 由 Liquid 的 RIPL 提供服务，基线模型由 vLLM 提供服务，因此这些子图比较的是服务系统。曲线在模型饱和处或测试的最高速率处结束。}
+\label{fig:gpu_text}
+\end{figure}

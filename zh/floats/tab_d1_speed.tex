@@ -1,0 +1,20 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l l cccccc c}
+\toprule
+\textbf{模型} & \textbf{硬件} & \makecell{1\\问题} & \makecell{3\\问题} & \makecell{5K 词元\\状态} & \makecell{384\,px\\图像} & \makecell{10\,s\\音频} & \makecell{框／\\多框} & \makecell{64 状态，\\一次调用} \\
+\midrule
+d1-2B & NVIDIA H100 PCIe & 5.7 & 7.6 & 52 & 12.3 & -- & 16.1 / 24.4 & 1,132/s \\
+      & AMD MI325X       & 3.8 & 5.6 & 44 & 8.7  & -- & 11.2 / 16.5 & 1,699/s \\
+      & Apple M5 Pro     & 18.6 & 26.5 & 753 & 45.2 & -- & 53.5 / 100 & 109/s \\
+\midrule
+d1-Omni-2B & NVIDIA H100 PCIe & 5.8 & 7.7 & 52 & 12.1 & 12.4 & -- & 1,154/s \\
+           & AMD MI325X       & 3.7 & 5.6 & 43 & 8.6  & 8.2  & -- & 1,697/s \\
+           & Apple M5 Pro     & 21.1 & 28.9 & 694 & 40.2 & 33.3 & -- & 110/s \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{决策延迟（毫秒）}（最后一列为每秒状态数）。BF16 下编译后的热调用结果，中位数取自 20 次调用，H100 与 M5 Pro 上取三次运行中的最优值。}
+\label{tab:d1_speed}
+\end{table}

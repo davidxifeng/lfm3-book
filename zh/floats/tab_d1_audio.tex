@@ -1,0 +1,26 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{l c c}
+\toprule
+\textbf{测试} & \textbf{书面输入} & \textbf{语音输入} \\
+\midrule
+\multicolumn{3}{l}{\textit{留出音频集}} \\
+口头问题，任务未出现在训练集中 & 45.2 & 44.7 \\
+口头简短状态 & 42.0 & 22.8 \\
+助手指令，真实说话者（SLURP 意图） & 87.4 & 81.7 \\
+12 种语言的助手指令（Speech-MASSIVE 意图） & 85.2 & 63.4 \\
+口头语言识别，43 种语言（FLEURS） & 92.4 & 92.5 \\
+声音事件（ESC-50~\citep{piczak2015esc}） & -- & 84.5 \\
+\midrule
+\multicolumn{3}{l}{\textit{朗读的决策测试套件}} \\
+DecisionBench（Hanno Labs）v1，路由与分诊 & 83.4 & 78.2 \\
+JevBench v1.4.1，一行语音可读出的内容 & 87.6 & 89.0 \\
+弃权：无适用选项（内部） & 78.5 & 75.8 \\
+类型化决策，客户服务 & 50.5 & 48.0 \\
+Belebele，8 种语言的篇章 & 83.6 & 41.8 \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{d1-Omni-2B 在书面输入与语音输入下的表现。}分数为有效准确率（0 表示随机水平，100 表示全部正确）。第二组中，合成语音以每行测试数据各自的语言，朗读了 1,284 行测试数据的问题与简短状态。}
+\label{tab:d1_audio}
+\end{table}

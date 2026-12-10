@@ -1,0 +1,20 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{l l r r}
+\toprule
+\textbf{阶段} & \textbf{阶段与数据重点} & \textbf{词元数} & \textbf{上下文长度} \\
+\midrule
+主预训练 & 网页与合成数据 & $\sim$15T & 4,096 \\
+                  & 代码、数学与科学 & 3T & 4,096 \\
+\midrule
+中期训练      & 精选的高质量数据，包含智能体轨迹与工具调用 & 3T & 32,768 \\
+                  & 长上下文扩展 & 500B & 131,072 \\
+                  & 长上下文扩展 & 50B & 262,144 \\
+\midrule
+\textbf{总计}    & & $\sim$22T & \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{预训练阶段。}中期训练阶段占最后的 3.5T 个词元。}
+\label{tab:pretrain}
+\end{table}

@@ -1,0 +1,46 @@
+\begin{tikzpicture}[font=\scriptsize]
+\definecolor{omniText}{HTML}{CD82F0}\definecolor{omniVision}{HTML}{5457DC}
+\definecolor{omniAudio}{HTML}{6B1BD9}\definecolor{omniInk}{HTML}{3E137A}
+\draw[black!10] (0,0) circle (1.700);
+\draw[black!10] (0,0) circle (2.404);
+\draw[black!10] (0,0) circle (2.944);
+\draw[black!25] (0,0) circle (3.400);
+\foreach \i in {0,...,23} \draw[black!10] (0,0) -- ({90-15.0*\i}:3.4);
+\node[font=\tiny, text=black!40, anchor=south west, inner sep=1pt] at (82.5:1.700) {25};
+\node[font=\tiny, text=black!40, anchor=south west, inner sep=1pt] at (82.5:2.404) {50};
+\node[font=\tiny, text=black!40, anchor=south west, inner sep=1pt] at (82.5:2.944) {75};
+\draw[omniText, line width=2pt] (96.30:3.62) arc[start angle=96.30, end angle=23.70, radius=3.62];
+\node[anchor=south, inner sep=2pt, align=center, text=black!75] at (90.00:3.85) {IFEval};
+\node[anchor=south west, inner sep=2pt, align=center, text=black!75] at (75.00:3.85) {GSM8K};
+\node[anchor=south west, inner sep=2pt, align=center, text=black!75] at (60.00:3.85) {MMLU-Pro};
+\node[anchor=south west, inner sep=2pt, align=center, text=black!75] at (45.00:3.85) {BFCL V4};
+\node[anchor=south west, inner sep=2pt, align=center, text=black!75] at (30.00:3.85) {RULER};
+\draw[omniText, densely dashed, line width=0.9pt] (0,0) -- (90.00:3.343) -- (75.00:3.295) -- (60.00:2.789) -- (45.00:2.873) -- (30.00:2.753) -- (0,0);
+\draw[omniVision, line width=2pt] (21.30:3.62) arc[start angle=21.30, end angle=-111.30, radius=3.62];
+\node[anchor=west, inner sep=2pt, align=center, text=black!75] at (15.00:3.85) {通用};
+\node[anchor=west, inner sep=2pt, align=center, text=black!75] at (0.00:3.85) {感知};
+\node[anchor=west, inner sep=2pt, align=center, text=black!75] at (-15.00:3.85) {文档};
+\node[anchor=north west, inner sep=2pt, align=center, text=black!75] at (-30.00:3.85) {数学与推理};
+\node[anchor=north west, inner sep=2pt, align=center, text=black!75] at (-45.00:3.85) {定位};
+\node[anchor=north west, inner sep=2pt, align=center, text=black!75] at (-60.00:3.85) {具身};
+\node[anchor=north west, inner sep=2pt, align=center, text=black!75] at (-75.00:3.85) {GUI};
+\node[anchor=north, inner sep=2pt, align=center, text=black!75] at (-90.00:3.85) {视频};
+\node[anchor=north east, inner sep=2pt, align=center, text=black!75] at (-105.00:3.85) {多语言};
+\draw[omniVision, densely dashed, line width=0.9pt] (0,0) -- (15.00:2.762) -- (0.00:2.956) -- (-15.00:3.114) -- (-30.00:2.820) -- (-45.00:2.989) -- (-60.00:2.728) -- (-75.00:3.099) -- (-90.00:2.660) -- (-105.00:3.124) -- (0,0);
+\draw[omniAudio, line width=2pt] (-113.70:3.62) arc[start angle=-113.70, end angle=-201.30, radius=3.62];
+\node[anchor=north east, inner sep=2pt, align=center, text=black!75] at (-120.00:3.85) {英文 ASR};
+\node[anchor=north east, inner sep=2pt, align=center, text=black!75] at (-135.00:3.85) {多语言 ASR};
+\node[anchor=north east, inner sep=2pt, align=center, text=black!75] at (-150.00:3.85) {TTS 质量};
+\node[anchor=east, inner sep=2pt, align=center, text=black!75] at (-165.00:3.85) {VoiceBench};
+\node[anchor=east, inner sep=2pt, align=center, text=black!75] at (-180.00:3.85) {MMAR};
+\node[anchor=east, inner sep=2pt, align=center, text=black!75] at (-195.00:3.85) {口语工具调用};
+\draw[omniAudio, densely dashed, line width=0.9pt] (0,0) -- (-120.00:3.292) -- (-135.00:3.296) -- (-150.00:2.976) -- (-165.00:2.907) -- (-180.00:2.419) -- (-195.00:2.600) -- (0,0);
+\draw[omniInk, line width=2pt] (-203.70:3.62) arc[start angle=-203.70, end angle=-261.30, radius=3.62];
+\node[anchor=south east, inner sep=2pt, align=center, text=black!75] at (-210.00:3.85) {图像与音频\\理解};
+\node[anchor=south east, inner sep=2pt, align=center, text=black!75] at (-225.00:3.85) {视频与音频\\理解};
+\node[anchor=south east, inner sep=2pt, align=center, text=black!75] at (-240.00:3.85) {口语 VQA};
+\node[anchor=south east, inner sep=2pt, align=center, text=black!75] at (-255.00:3.85) {口语具身};
+\draw[omniInk, line width=1.1pt, fill=omniInk, fill opacity=0.16] (90.00:3.081) -- (75.00:3.012) -- (60.00:2.202) -- (45.00:2.155) -- (30.00:2.946) -- (15.00:2.469) -- (0.00:2.746) -- (-15.00:2.837) -- (-30.00:2.085) -- (-45.00:2.719) -- (-60.00:2.471) -- (-75.00:2.830) -- (-90.00:2.500) -- (-105.00:2.906) -- (-120.00:3.290) -- (-135.00:3.284) -- (-150.00:2.964) -- (-165.00:2.735) -- (-180.00:2.438) -- (-195.00:2.456) -- (-210.00:2.314) -- (-225.00:2.514) -- (-240.00:2.609) -- (-255.00:2.791) -- cycle;
+\foreach \p in {90.00:3.081,75.00:3.012,60.00:2.202,45.00:2.155,30.00:2.946,15.00:2.469,0.00:2.746,-15.00:2.837,-30.00:2.085,-45.00:2.719,-60.00:2.471,-75.00:2.830,-90.00:2.500,-105.00:2.906,-120.00:3.290,-135.00:3.284,-150.00:2.964,-165.00:2.735,-180.00:2.438,-195.00:2.456,-210.00:2.314,-225.00:2.514,-240.00:2.609,-255.00:2.791} \fill[omniInk] (\p) circle (1.3pt);
+\node[anchor=north, font=\scriptsize] at (0,-4.75) {\tikz{\draw[omniInk, line width=1.1pt, fill=omniInk, fill opacity=0.16] (0,0) rectangle (0.35,0.18);}~LFM3-Omni-2B\quad\tikz{\draw[omniText, densely dashed, line width=0.9pt] (0,0.09) -- (0.45,0.09);}~LFM3-1.7B\quad\tikz{\draw[omniVision, densely dashed, line width=0.9pt] (0,0.09) -- (0.45,0.09);}~LFM3-VL-2B\quad\tikz{\draw[omniAudio, densely dashed, line width=0.9pt] (0,0.09) -- (0.45,0.09);}~LFM3-Audio-2B};
+\end{tikzpicture}

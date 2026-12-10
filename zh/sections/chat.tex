@@ -1,0 +1,67 @@
+\section{聊天格式、推理与工具}
+\label{sec:chat}
+后训练后的 LFM3 模型共用同一种聊天界面。\lfmtext{}、\lfmvl{} 和 \lfmaudio{} 采用相同的 ChatML 风格模板，以及下文所述的相同 XML 工具调用格式；\lfmomni{} 则采用该模板的一个类似 ChatML 的变体。它们的区别在于推理方式：\lfmtext{} 和 \lfmvl{} 默认进行推理，\lfmaudio{} 仅在纯文本答案预填充了一个未闭合的 \texttt{<think>} 块时才进行推理，而 \lfmomni{} 是不进行推理的模型，其答案以一个空的 \texttt{<think></think>} 块开场。音频模型与全模态模型还增加了用于启动语音输出或文本与语音交错式输出的特殊 token，并通过固定的系统提示词来选择任务，例如语音识别或语音合成（第~\ref{sec:audio}~节和第~\ref{sec:omni}~节）。本节其余部分介绍 \lfmtext{} 的格式，\lfmvl{} 与之共用这一格式。助手轮次以一个 \texttt{<think>} 块开场。推理可以通过预填充一个空块来关闭，不过在以推理为重的任务上，模型对这一指令的遵循一致性相对较弱。默认情况下，最近一条用户消息之前的各轮次中的推理会从上下文中移除。工具调用采用一种 XML 格式，它是 \texttt{qwen3\_coder} 格式的超集。例如，对一个带一个参数的天气工具的调用如下所示：
+\begin{center}
+\begin{tcolorbox}[width=0.5\linewidth, colback=black!4, colframe=black!20, boxrule=0.4pt, arc=2pt, left=8pt, right=8pt, top=4pt, bottom=4pt]
+\small
+\begin{verbatim}
+<tool_call>
+<function=get_weather>
+<parameter=city>
+Paris
+</parameter>
+</function>
+</tool_call>
+\end{verbatim}
+\end{tcolorbox}
+\end{center}
+
+该模板还支持 \emph{延迟工具加载}，即延迟加载的工具结构定义不包含在系统提示词中。用户的智能体运行框架提供一个工具搜索函数，该函数从工具目录中返回相关工具的引用。该模板对这些引用进行解析，并将相应的定义插入工具响应中的 \texttt{<additional\_tools>} 块。仅模型所请求的工具的结构定义会进入上下文，因此工具目录的规模不会使提示词或 KV 缓存随之增大。
+\begin{center}
+\begin{tcolorbox}[
+  width=0.55\linewidth,
+  colback=black!2,
+  colframe=black!18,
+  boxrule=0.3pt,
+  arc=1.5pt,
+  boxsep=0pt,
+  left=6pt,
+  right=6pt,
+  top=4pt,
+  bottom=4pt,
+  fontupper=\normalfont\scriptsize,
+  fontlower=\normalfont\scriptsize
+]
+
+{\normalfont\footnotesize\bfseries 工具搜索结果}\par
+\vspace{2pt}
+\setlength{\topsep}{0pt}
+\setlength{\partopsep}{0pt}
+\begin{verbatim}
+[
+  {"type": "text", "text": "Found 3 matching tools:"},
+  {"type": "tool_reference", "name": "$TOOL_NAME_1"},
+  {"type": "tool_reference", "name": "$TOOL_NAME_2"},
+  {"type": "tool_reference", "name": "$TOOL_NAME_3"}
+]
+\end{verbatim}
+
+\tcblower
+
+{\normalfont\footnotesize\bfseries 展开后的工具响应}\par
+\vspace{2pt}
+\setlength{\topsep}{0pt}
+\setlength{\partopsep}{0pt}
+\begin{verbatim}
+<tool_response>
+Found 3 matching tools:
+<additional_tools>
+{"name": "$TOOL_NAME_1", "parameters": $PARAMETER_SCHEMA_1}
+{"name": "$TOOL_NAME_2", "parameters": $PARAMETER_SCHEMA_2}
+{"name": "$TOOL_NAME_3", "parameters": $PARAMETER_SCHEMA_3}
+</additional_tools>
+</tool_response>
+\end{verbatim}
+
+\end{tcolorbox}
+\end{center}

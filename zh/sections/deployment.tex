@@ -1,0 +1,18 @@
+\section{部署格式}
+\label{sec:deployment}
+
+每个经后训练的 LFM3 模型均以多种格式发布，以便同一权重既可在数据中心 GPU 上提供服务，也可在手机、笔记本电脑和单板计算机上本地运行。表~\ref{tab:formats}列出了每款模型对应的格式。
+
+\input{zh/floats/tab_formats}
+
+\paragraph{GPU 服务。}每款模型均提供可在 Transformers~\citep{wolf2020transformers}中加载的 BF16 检查点。\lfmtext{}、\lfmvl{} 和 \lfmaudio{} 还得到 vLLM~\citep{kwon2023efficient}与 SGLang~\citep{zheng2024sglang}的支持，SGLang 则可为 \lfmomni{} 提供文本输出服务。对于 \lfmtext{} 和 \lfmvl{}，我们还额外发布了用于 GPU 推理的 FP8 与 NVFP4（4 位浮点）检查点。
+
+\paragraph{端侧推理。}为支持本地推理，我们发布了用于 \texttt{llama.cpp}~\citep{gerganov_llama_cpp}的 GGUF 检查点、用于 Apple silicon 的 MLX 检查点~\citep{hannun2023mlx}，以及用于 ONNX Runtime 的 ONNX 检查点。\texttt{llama.cpp} 已新增对 LFM3 架构的支持，模型卡建议使用 \texttt{b11960} 或更新版本。多模态 GGUF 检查点拆分为一个语言模型文件和一个投影器文件（\texttt{mmproj}）。对于 \lfmvl{}，投影器包含视觉编码器。对于 \lfmomni{}，投影器包含视觉编码器、音频编码器，以及由深度解码器与 LiquidCodec 构成的语音输出路径。每个 GGUF 仓库提供多种量化类型，列于附录~\ref{app:details}的表~\ref{tab:gguf}中，MLX 检查点同样以多种精度发布。
+
+\paragraph{量化感知蒸馏。}我们将用于 LFM2.5~\citep{tadimeti2026qad}的量化感知蒸馏（QAD）配方扩展，用于生成 \lfmtext{} 和 \lfmvl{} 的 Q4\_0 检查点，这些检查点经过训练，可恢复量化损失的准确率。
+
+对于这两款模型，我们均以发布的 BF16 检查点初始化教师模型与学生模型。学生模型的前向传播模拟已发布的 \texttt{llama.cpp} 文件格式：语言模型的每个线性层（包括注意力门）使用 \texttt{Q4\_0}，绑定的嵌入层使用 \texttt{Q6\_K}，视觉编码器与投影器的线性层使用 \texttt{Q8\_0}。激活值按 \texttt{llama.cpp} 的 CPU 内核方式舍入为 \texttt{Q8\_0}。梯度通过直通估计器穿过舍入操作。损失为在模型自身 SFT 混合数据监督词元上的完整词表前向 KL 散度 $\mathrm{KL}(p_{\text{teacher}} \,\|\, p_{\text{student}})$；其中 \lfmtext{} 的混合数据为 100\% 文本，\lfmvl{} 按词元计数为 60\% 纯文本和 40\% 图像与视频数据。我们在 20B 个词元上使用 AdamW、线性预热和余弦衰减进行训练。对于 \lfmtext{}，峰值学习率为 $1\times10^{-5}$，衰减至 $1\times10^{-7}$。对于 \lfmvl{}，峰值学习率为 $3\times10^{-6}$，衰减至 $3\times10^{-7}$。
+
+表~\ref{tab:qad}将每个 \texttt{QAD-Q4\_0} 文件与 \texttt{BF16} 检查点，以及通过后训练量化（PTQ）从 \lfmvl{} 和 \lfmtext{} 生成、但未采用 QAD 的 \texttt{Q8\_0}、\texttt{Q5\_K\_M}、\texttt{Q4\_K\_M} 和 \texttt{Q4\_0} 文件进行了对比。对于 \lfmtext{}，未采用 QAD 的 Q4\_0 文件在 GPQA Diamond、IFBench、IFStruct 和 MATH-500 的平均分上低于 BF16 3.9 个百分点，采用 QAD 的文件则低 1.4 个百分点，因此 QAD 弥补了朴素 PTQ 质量差距的约 64\%。QAD 文件的得分还比大 5\% 的 Q4\_K\_M 文件高 1.2 个百分点，与大 20\% 的 Q5\_K\_M 文件相差在半个百分点以内。对于 \lfmvl{}，未采用 QAD 的 Q4\_0 文件在七个基准测试的平均分上低于 BF16 1.2 个百分点，采用 QAD 的文件则低 0.2 个百分点，因此 QAD 弥补了朴素 PTQ 质量差距的约 83\%。已发布的 \lfmaudio{} GGUF 文件不包含任何 QAD 文件。
+
+\input{zh/floats/tab_qad}

@@ -1,0 +1,85 @@
+\begin{figure}[t]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\scriptsize,
+  st/.style={rectangle,sharp corners,draw=black!35,fill=black!6,
+    minimum width=1.55cm,minimum height=0.55cm,align=center,inner sep=2pt},
+  md/.style={rectangle,sharp corners,draw=liquidpurple,fill=liquidpurple,
+    text=white,font=\scriptsize\bfseries,
+    minimum width=1.9cm,minimum height=0.6cm,align=center},
+  conn/.style={line width=0.45pt,draw=black!70},
+  ar/.style={conn,-{Stealth[length=1.5mm]}},
+  lab/.style={font=\scriptsize\itshape,text=black!55}
+]
+\node[md,minimum width=2.6cm] (base) at (5.6,1.2) {LFM3-1.7B-Base};
+
+\node[st] (tsft) at (0,-0.2) {SFT};
+\node[st] (tmrl) at (0,-1.2) {混合 RL};
+\node[st] (tmopd) at (0,-2.2) {MOPD};
+\node[st] (tarl) at (0,-3.2) {智能体 RL};
+\node[md] (textmodel) at (0,-4.3) {LFM3-1.7B};
+\draw[ar] (tsft) -- (tmrl);
+\draw[ar] (tmrl) -- (tmopd);
+\draw[ar] (tmopd) -- (tarl);
+\draw[ar] (tarl) -- (textmodel);
+
+\node[st] (vmid) at (3,-0.2) {中期训练\\（视觉）};
+\node[st] (vsft) at (3,-1.2) {SFT};
+\node[st] (vrl) at (3,-2.2) {视觉 RL};
+\node[st] (vmopd) at (3,-3.2) {MOPD};
+\node[md] (vl) at (3,-4.3) {LFM3-VL-2B};
+\node[st] (dsft) at (3,-5.3) {SFT};
+\node[md] (d1) at (3,-6.3) {d1-2B};
+\draw[ar] (vmid) -- (vsft);
+\draw[ar] (vsft) -- (vrl);
+\draw[ar] (vrl) -- (vmopd);
+\draw[ar] (vmopd) -- (vl);
+\draw[ar] (vl) -- (dsft);
+\draw[ar] (dsft) -- (d1);
+\draw[ar] (tmrl.east) -- ++(0.35,0) |- (vmopd.west);
+
+\node[st] (amid) at (6.6,-0.2) {中期训练\\（音频）};
+\node[st] (asft) at (6.6,-1.2) {SFT};
+\node[st] (atrl) at (5.75,-2.2) {文本 RL};
+\node[st] (aarl) at (7.45,-2.2) {音频 RL};
+\node[st] (aagl) at (7.45,-3.2) {智能体 RL};
+\node[md] (audio) at (6.6,-4.3) {LFM3-Audio-2B};
+\draw[ar] (amid) -- (asft);
+\draw[ar] (asft.south) -- ++(0,-0.15) -| (atrl.north);
+\draw[ar] (asft.south) -- ++(0,-0.15) -| (aarl.north);
+\draw[ar] (aarl) -- (aagl);
+\coordinate (amerge) at ([yshift=0.25cm]audio.north);
+\draw[conn] (atrl.south) |- (amerge);
+\draw[conn] (aagl.south) |- (amerge);
+\draw[ar] (amerge) -- (audio.north);
+
+\node[st] (omid) at (11,-0.2) {中期训练\\（全模态）};
+\node[st] (osft) at (11,-1.2) {SFT};
+\node[st] (otrl) at (9.3,-2.2) {文本 RL};
+\node[st] (ovrl) at (11,-2.2) {视觉 RL};
+\node[st] (oarl) at (12.7,-2.2) {音频 RL};
+\node[md] (omni) at (11,-4.3) {LFM3-Omni-2B};
+\node[st] (odsft) at (11,-5.3) {SFT};
+\node[md] (d1omni) at (11,-6.3) {d1-Omni-2B};
+\draw[ar] (omid) -- (osft);
+\coordinate (omerge) at ([yshift=0.4cm]omni.north);
+\foreach \target in {otrl,ovrl,oarl} {
+  \draw[ar] (osft.south) -- ++(0,-0.15) -| (\target.north);
+  \draw[conn] (\target.south) |- (omerge);
+}
+\draw[ar] (omerge) -- (omni.north);
+\draw[ar] (omni) -- (odsft);
+\draw[ar] (odsft) -- (d1omni);
+
+\foreach \target in {tsft,vmid,amid} {
+  \draw[ar] (base.south) -- ++(0,-0.3) -| (\target.north);
+}
+\draw[ar] (amid.east) -- (omid.west);
+\node[lab,anchor=south] at (6.2,-3.72) {合并};
+\node[lab,anchor=south] at (10.15,-3.58) {合并};
+\end{tikzpicture}%
+}
+\caption{\textbf{LFM3 模型家族及其后训练路径。}所有模型共享 \base{} 主干网络，\lfmomni{} 从音频中期训练检查点出发。VL、Omni 与两个 d1 模型均使用 Liquid 视觉编码器，Audio、Omni 与 d1-Omni 使用因果音频编码器，Audio 与 Omni 则使用 LiquidCodec 进行语音输出。}
+\label{fig:family}
+\end{figure}

@@ -1,0 +1,68 @@
+\section{面向端侧设备的多模态组件}
+\label{sec:components}
+
+本节介绍 LFM3 的多模态组件：两个编码器和一条语音输出路径。我们针对第~\ref{sec:intro}~节所述的端侧约束设计了这些组件，并采用了与主干网络相同的硬件在环搜索方法（第~\ref{sec:search}~节）。Liquid 视觉编码器（第~\ref{subsec:venc}~节）供 \lfmvl{}、\lfmomni{} 以及 d1 模型使用。因果音频编码器（第~\ref{subsec:aenc}~节）供 \lfmaudio{}、\lfmomni{} 以及 d1-Omni-2B 使用。语音输出路径供 \lfmaudio{} 和 \lfmomni{} 使用，将并行深度解码器与 LiquidCodec 语音编解码器相结合（第~\ref{subsec:speechgen} 和第~\ref{subsec:depth}~节）。
+
+\subsection{Liquid 视觉编码器}
+\label{subsec:venc}
+
+\input{zh/floats/fig_vl_arch}
+
+Liquid 视觉编码器包含 164.2M 个参数。加上将输出映射至主干网络的 25.2M 参数投影器，总参数量为 189.4M。大多数层为门控二维卷积，在相邻图块之间混合信息；其余层为双向注意力层，使每个图块都能看到整幅图像。由于卷积的计算成本随图块数量线性增长，而注意力的计算成本呈二次增长，与我们比较中精度相当的 ViT 编码器相比，该编码器所需的 FLOPs 更少（图~\ref{fig:venc}）。
+
+\paragraph{架构。}线性层对每个 $16\times16$ 图块进行嵌入。随后，编码器应用 14 个宽度为 1024 的前归一化层，每层后跟一个隐藏维度为 2560 的 SwiGLU FFN（图~\ref{fig:vl_arch}）。其中八层为门控深度可分离二维卷积，是 LFM2 算子的二维扩展：线性映射生成 $(\mathbf{B},\mathbf{C},\tilde{\mathbf{h}})$，该层输出 $\mathrm{Linear}_{\text{out}}\big(\mathbf{C}\odot\mathrm{DWConv}_{3\times3}(\mathbf{B}\odot\tilde{\mathbf{h}})\big)$，其中 $3\times3$ 深度可分离卷积在单个时间切片的图块网格上运行。其余六层使用双向 GQA，具有 16 个查询头、8 个 KV 头、头维度 64、QK-Norm 以及轴向二维 RoPE；在该 RoPE 中，每个头旋转维度的一半编码图块行位置，另一半编码图块列位置。前两层为卷积层，之后两种层交替出现。
+
+\paragraph{视频。}编码器每次处理两个采样帧。图块嵌入将每个 $2\times16\times16$ 块（覆盖两个连续采样帧中相同位置的图块）投影为单个嵌入。这两个帧无需在原始视频中相邻。静态图像会沿时间轴复制，以匹配该输入形状。没有任何编码器层跨帧对进行运算，因此跨帧对的时间信息仅在语言主干网络中结合。将帧两两配对使时间切片数量减半，相较于逐个采样帧分别编码而言。
+
+\paragraph{投影器。}投影器应用 LayerNorm，将编码器输出的每个 $2\times2$ 块拼接起来（像素重排~\citep{shi2016real}），并用一个隐藏维度为 4096 的两层 GELU MLP 将结果映射至主干网络宽度。因此，每个视觉词元覆盖单个时间切片中 $32\times32$ 像素的区域。调整大小为 $H'\times W'$ 的图像产生 $(H'/32)(W'/32)$ 个视觉词元，以相同分辨率采样偶数帧 $F$ 时产生 $(F/2)(H'/32)(W'/32)$ 个视觉词元，不包括文本分隔符和时间戳。图像以动态分辨率处理，不进行分块（第~\ref{subsec:vl_inputs}~节）。
+
+\paragraph{质量与计算量。}为了独立于各编码器发布时所属的 VLM 对其进行比较，图~\ref{fig:venc} 将每个编码器与同一 LFM2.5-230M 语言模型配对。精度是 13 个基准测试的未加权平均值，每个基准的得分范围为 0 到 100（MME 从 0--2800 重新缩放）：ChartQA、DocVQA、TextVQA、POPE、InfoVQA、RealWorldQA、MME、BLINK、MMMU-Pro、MathVista、LogicVista、RefCOCO-M 以及 MMStar。Liquid 编码器和 Qwen3.5-2B 编码器均达到 55.9\%，尽管逐基准得分有所不同。Liquid 编码器需要 1.3 TFLOPs，而 Qwen3.5-2B 编码器需要 2.8（$2.2\times$ 更多）。SigLIP2 在 3.7 TFLOPs 下达到 54.5\%。只有 Qwen3.5-0.8B 使用的计算量更少（0.9 TFLOPs），但其得分低 1.1 分。FLOPs 统计包括每个编码器及其投影器处理 $1024\times768$ 源图像的计算量，源图像按该编码器自身的预处理方式处理。
+
+\input{zh/floats/fig_venc}
+
+\subsection{因果音频编码器}
+\label{subsec:aenc}
+
+\input{zh/floats/fig_aenc}
+
+输入音频的采样率为 16\,kHz，转换为具有 25\,ms 窗口和 10\,ms 跳步的 128 频带对数梅尔特征（图~\ref{fig:aenc}）。特征不使用整段录音的统计量进行归一化，因此特征提取保持因果性。
+
+编码器首先通过一个下采样器开始，该下采样器由在频率轴和时间轴上进行的三层步幅为 2 的卷积构成，将每 8 帧映射为一个 768 维向量。第一层卷积为稠密卷积，其余两层为深度可分离卷积。结果是每 80\,ms 一个词元（12.5\,Hz），与语音编解码器的帧率相同。编码器主体是一个 17 层、宽度为 768 的 LFM2 风格堆叠，其中包括 10 个门控短卷积层（卷积核大小为 3）和 7 个注意力层（8 个查询头和 4 个 KV 头）。注意力层仅能看到 32 个词元或 2.56\,s 的因果窗口。
+
+由于每一层都是因果的并保持有界状态，编码器的内存不会随录音长度增长，并且可以跟随实时麦克风流。每个 80\,ms 词元在其输入帧到达后立即计算，并随即预填充到主干网络中。因此，口语提示的大部分内容在用户仍在说话时就已处理完毕，说话结束后首词元延迟可低至 50\,ms。一个具有 GELU 的两层 MLP 将编码器的输出映射至主干网络的宽度。
+
+为了预训练编码器，我们附加一个已在文本上预训练的 LFM3 解码器，并在大规模自动语音识别（ASR）语料上进行训练。随后舍弃该 LFM3 解码器，编码器的权重用于初始化 \lfmaudio{} 和 \lfmomni{} 的训练。
+
+\subsection{LiquidCodec}
+\label{subsec:speechgen}
+\label{subsec:codec}
+
+LiquidCodec~\citep{liquid2026codec} 是我们的第一个自主研发的语音词元化器，这是一个参数量为 74M 的流式编解码器，供 \lfmaudio{} 和 \lfmomni{} 使用。它将 24\,kHz 语音表示为 12.5\,Hz 下每帧 12 个离散码（每 80\,ms 一帧）。主干网络预测这些码，解码器将它们转换为语音。
+早期的 LFM 音频模型使用 Mimi 的编码器和残差向量量化（RVQ）~\citep{defossez2024moshi}，而 LFM2.5-Audio 仅替换了 Mimi 的解码器，采用受 Vocos 启发的去词元化器，其运行速度比 Mimi 解码器快 $8\times$~\citep{siuzdak2023vocos,liquid2026lfm25}。LiquidCodec 则改用分组有限标量量化（GFSQ）~\citep{mentzer2024fsq,liao2024fishspeech}，其不存在残差顺序，并支持 MaskGIT 风格的并行码本预测~\citep{chang2022maskgit,fejgin2026framestacked}（第~\ref{subsec:depth}~节）。
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\linewidth]{images/fig_codec.png}
+    \caption{\textbf{LiquidCodec 架构。}}
+\label{fig:codec_arch}
+\end{figure}
+
+\paragraph{架构。}编码器和解码器使用对称的八层混合 LFM3 堆叠（图~\ref{fig:codec_arch} 和附录~\ref{app:codec}，表~\ref{tab:codec}）。短时傅里叶变换（STFT）产生 75\,Hz 的频谱系数，卷积前端在编码前将其下采样到 12.5\,Hz。256 维潜变量被投影到 $12\times4=48$ 维，并以四为一组、采用 $(8,7,6,6)$ 的量化级别进行量化，得到 12 个码本，每个码本包含 $2{,}016$ 个码，标称比特率为 $1.65$\,kbps。量化后的各组被拼接并映射为帧嵌入，然后重复六倍以恢复到 75\,Hz。解码器预测用于逆 STFT 的频谱系数，避免了可学习的转置卷积上采样。两个堆叠都仅混合来自过去帧的信息，并通过固定大小的缓冲区产生波形，因此音频可以在录制时编码，也可以在解码时播放。在一台 Apple M4 Max CPU 的单个线程上以 FP32 运行，LiquidCodec 的编码速度约为实时速度的 $361\times$，解码速度为 $87\times$。这意味着编码速度比 Mimi 快 $13\times$，解码速度比 Mimi 快 $2.9\times$（表~\ref{tab:codec_speed}）。
+
+\paragraph{训练。}我们在 107 种语言的 264,000 小时语音上预训练 150,000 步，采用 2.88 秒的裁剪片段、波形与频谱损失，且不使用对抗损失。
+为了消除金属感伪影，我们随后在 55,000 小时原生采样率不低于 24\,kHz 的更干净的多语言语音上微调 100,000 步，并加入作用于波形、频谱和语音特征的对抗判别器。最后，量化感知训练（QAT）~\citep{Jacob2018Quantization} 仅微调解码器，以用于 GGUF 部署时采用 Q4\_0、Q4\_K\_M 和 Q8\_0 权重量化。与 BF16 相比，Q4\_0 将解码器权重存储量减少了 $3.5$ 倍。
+
+\paragraph{重构。}我们在 LibriSpeech test-clean、Seed-TTS 英语和普通话，以及 FLEURS~\citep{conneau2023fleurs} 德语、法语、普通话、日语和韩语上，与 X-Codec 2~\citep{ye2025llasa}、NanoCodec~\citep{casanova2025nanocodec} 以及 Mimi~\citep{defossez2024moshi} 进行比较（附录~\ref{app:codec}，表~\ref{tab:codec_recon}）。我们测量字符错误率（CER）、由 SQUIM 估计的 MOS（SQMOS）~\citep{kumar2023torchaudio}、宽带 PESQ~\citep{rix2001pesq}、ViSQOL~\citep{hines2015visqol}、基于 ECAPA2 的说话人编码器余弦相似度（SECS）~\citep{casanova2022yourtts,thienpondt2024ecapa2} 以及 mel 距离。BF16 LiquidCodec 在全部八个数据集上取得最佳的 ViSQOL 和最低的 mel 距离，并在其中三个数据集上取得最佳的 SQMOS 和 SECS（包括并列情况）。NanoCodec 在八个数据集中有七个取得最佳的 PESQ 和最低的 CER，并在四个数据集中取得最佳的 SQMOS 和 SECS。相对于 Mimi，LiquidCodec 将 mel 距离降低了 20--37\%。Q4\_0 保留了相对于外部编解码器的 ViSQOL 和 mel 距离优势。
+
+\input{zh/floats/tab_codec_speed}
+
+\paragraph{用于语音生成的可学习性。}忠实的重构并不保证语言模型能够轻松预测编解码器的词元。每个编解码器的 TTS 模型都将预训练的 \lfmtext{} 主干网络与一个六层、维度为 1,024 的自回归深度解码器配对，该解码器预测每帧内部的码本。每个模型在六种语言（英语、中文、德语、法语、日语和韩语）的 101,000 小时语音上训练 350,000 步，全局批量大小为 256，在八块 AMD MI325X GPU 上运行。每次运行使用相同的批次和顺序，嵌入层和输出头按各自的编解码器设置大小。对于 Mimi，我们使用 12 个码本，并对承载语义的第一个码本提高权重。我们仅根据文本进行评估，不使用参考语音提示，并在三个生成种子上汇总结果。BF16 LiquidCodec 在全部八个数据集上取得最高的 UTMOSv2 自然度得分，并在 LibriSpeech、两个 Seed-TTS 数据集以及 FLEURS 德语上取得最低的错误率（表~\ref{tab:codec_tts}）。使用 Qwen3-1.7B 主干网络~\citep{yang2025qwen3} 重复该实验时，结果保持一致。
+
+\input{zh/floats/tab_codec_tts}
+
+\subsection{并行深度解码器}
+\label{subsec:depth}
+
+LiquidCodec 用 12 个码表示每个音频帧，而 LFM2.5-Audio 中使用的 Mimi 有八个码。若用 RQ-Transformer 风格的深度 Transformer~\citep{lee2022depthformer,defossez2024moshi} 自回归地预测这些码，每帧将需要 12 个顺序步骤。为了降低该成本，我们采用基于迭代掩码预测的半并行深度解码器，借鉴了 MaskGIT~\citep{chang2022maskgit}、MAR~\citep{li2024mar} 以及用于语音生成的 MaskGIT 风格局部 Transformer~\citep{fejgin2026framestacked}。
+
+对于每个音频帧，主干网络的隐藏状态为一个三层双向深度解码器提供条件，该解码器预测 12 个码本词元。训练期间，我们随机掩码一个词元子集，并训练解码器恢复这些被掩码的词元。推理时，所有词元最初都处于掩码状态，并在三遍填充中被填入，每遍预测四个随机选择的位置。每一遍都利用迄今已生成的词元。一帧完成后，其词元嵌入被求和并反馈至主干网络，以生成下一帧。因此，生成在跨帧层面仍保持自回归，而一帧内的码本则在几次并行遍次中完成解码。

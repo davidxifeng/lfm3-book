@@ -1,0 +1,29 @@
+\section{硬件在环搜索}
+\label{sec:search}
+\label{subsec:search}
+
+LFM2 通过自动化硬件在环搜索进行设计~\citep{liquid2025lfm2}。该搜索先将每个候选架构编译到部署时使用的运行时，并在目标设备上测量其速度与峰值内存。超出速度或内存预算的候选方案会被淘汰。剩余候选方案在代理规模上进行训练，在下游任务上进行评测，并按质量、速度与内存之间的权衡进行比较。这一过程迭代进行，每一轮的最佳候选都会为下一轮提供参考。对于 LFM2，该搜索应用于语言主干网络，多模态模型则将主干网络与成熟的预训练组件相结合。对于 LFM3，我们将搜索应用于在设备上运行的技术栈的每个部分：语言主干网络、视觉编码器、音频编码器，以及由并行深度解码器与 LiquidCodec 语音编解码器组成的语音输出路径。
+
+\paragraph{目标。}主干网络的目标工作负载已从短中等长度的助手对话转向智能体，后者需要以参数计更高的能力，以及在填满工具输出、检索文档与多轮轨迹的长上下文上的快速推理。对于多模态组件，主要成本包括首词元延迟路径上的编码器计算量、每个组件为主干网络上下文增加的词元数、流式音频上的延迟与内存，以及快于实时的语音解码（第~\ref{sec:components}~节）。
+
+\paragraph{硬件覆盖。}LFM2 搜索在一部手机与一台笔记本电脑的 CPU 上测量候选方案。对于 LFM3，该搜索在 14 种设备与后端组合上测量候选方案，包括两部手机（Samsung Galaxy S26 Ultra 与 OnePlus 15）、Raspberry Pi 5、两台笔记本电脑（Apple M4 Max 与 AMD Ryzen AI）、Arm 与 x86 云 CPU、GPU，以及 Qualcomm Hexagon NPU。在硬件加速器参与的情况下，某一运算符若在一个后端上很快，但在另一个后端上支持不佳，就会受到惩罚。
+
+\paragraph{搜索目标。}表~\ref{tab:search} 列出了四个搜索目标及所选定的设计。尽管每个目标都有各自的输入与约束，主干网络、两个编码器与编解码器的搜索最终都得出相同的模式：大多数层使用门控短卷积，少数注意力层用于更长距离的上下文。深度解码器仅在单个帧的 12 个编码之间进行注意力计算，因此使用不含卷积的注意力层。第~\ref{sec:arch}~节与第~\ref{sec:components}~节详细介绍了所选定的设计。
+
+\begin{table}[!htb]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{l l X}
+\toprule
+\textbf{搜索目标} & \textbf{使用模型} & \textbf{所选设计} \\
+\midrule
+语言主干网络（\S\ref{sec:arch}） & 所有模型 & 24 层：13 层门控短卷积（$k{=}7$）、5 层滑动窗口 GQA（$W{=}256$）、6 层带部分 RoPE 的全局 GQA、逐头输出门控、夹心归一化 \\
+视觉编码器（\S\ref{subsec:venc}） & VL、Omni 与 d1 模型 & 14 层：8 层门控深度可分离二维卷积（$3\times3$）、6 层带二维 RoPE 的双向 GQA、对帧对的联合嵌入、164M 参数 \\
+音频编码器（\S\ref{subsec:aenc}） & Audio、Omni 与 d1-Omni & 步幅为 8 的卷积下采样器与 17 层：10 层门控短卷积（$k{=}3$）、7 层窗口为 2.56\,s 的因果注意力层 \\
+语音输出（\S\S\ref{subsec:speechgen}--\ref{subsec:depth}） & Audio 与 Omni & LiquidCodec：对称因果编码器与解码器，各含 8 层 LFM3 结构（5 层门控短卷积、3 层注意力层）、12.5\,Hz 下 12 个分组 FSQ 码本、74M 参数；并行深度解码器含 3 层双向层，以三次传递填补一帧的 12 个编码 \\
+\bottomrule
+\end{tabularx}
+\caption{\textbf{LFM3 中的硬件在环搜索目标}及为每个目标所选定的设计。}
+\label{tab:search}
+\end{table}

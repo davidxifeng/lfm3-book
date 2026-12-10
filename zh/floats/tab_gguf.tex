@@ -1,0 +1,20 @@
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{l l l}
+\toprule
+\textbf{仓库} & \textbf{语言模型文件} & \textbf{投影器（\texttt{mmproj}）文件} \\
+\midrule
+LFM3-1.7B-GGUF      & \textbf{QAD-Q4\_0}, NVFP4, Q4\_K\_M, Q5\_K\_M, Q6\_K, Q8\_0, BF16, F16 & -- \\
+LFM3-VL-2B-GGUF     & \textbf{QAD-Q4\_0}, Q4\_K\_M, Q5\_K\_M, Q6\_K, Q8\_0, BF16, F16 & Q8\_0, BF16, F16 \\
+LFM3-Omni-2B-GGUF   & Q4\_0, Q4\_K\_M, Q8\_0, BF16, F16 & Q4\_0, Q4\_K\_M, Q8\_0, BF16, F16 \\
+LFM3-Audio-2B-GGUF  & Q4\_0, Q4\_K\_M, Q8\_0, BF16, F16 & Q4\_0, Q4\_K\_M, Q8\_0, BF16, F16 \\
+d1-2B-GGUF               & Q4\_0, Q4\_K\_M, Q8\_0, BF16, F16 & Q8\_0, BF16, F16 \\
+d1-Omni-2B-GGUF          & Q8\_0, BF16 & Q8\_0, BF16 \\
+\bottomrule
+\end{tabular}}
+\caption{\textbf{各仓库的 GGUF 量化类型。}粗体文件为量化感知蒸馏（QAD）检查点。}
+\label{tab:gguf}
+\end{table}

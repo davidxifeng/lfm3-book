@@ -1,0 +1,79 @@
+\usetikzlibrary{arrows.meta, positioning, fit, backgrounds, calc, patterns}
+
+\definecolor{embNew}{RGB}{0,121,112}     %
+\definecolor{embState}{RGB}{214,120,30}  %
+\definecolor{embAlert}{RGB}{196,38,56}   %
+\colorlet{embText}{liquidlavender!38}
+\colorlet{embInk}{black!78}
+\colorlet{embMute}{black!55}
+\colorlet{embRule}{black!28}
+\colorlet{embC}{liquidlavender!55}       %
+\colorlet{embS}{liquidpurple!60}         %
+\colorlet{embG}{liquidpurple}            %
+
+\providecommand{\embF}{\fontsize{6.5}{7.6}\selectfont}   %
+\providecommand{\embS}{\fontsize{5.8}{6.8}\selectfont}   %
+
+\tikzset{
+  emb/.style={font=\sffamily\embF, text=embInk, >={Stealth[length=3.4pt, width=2.8pt]}, line width=0.5pt},
+  panel/.style={draw=embRule, rounded corners=2.5pt, fill=black!2},
+  paneltitle/.style={font=\sffamily\embS, text=embMute, anchor=south west, inner sep=1pt},
+  chip/.style={draw=black!35, rounded corners=1.5pt, fill=embText, inner sep=1.5pt,
+               minimum height=0.36cm, align=center, font=\sffamily\embF},
+  wchip/.style={chip, fill=white},
+  statechip/.style={chip, fill=embState!22, draw=embState!85!black},
+  newchip/.style={chip, fill=embNew!12, draw=embNew, dashed},
+  outchip/.style={chip, fill=embNew!14, draw=embNew},
+  box/.style={draw=black!40, rounded corners=2pt, fill=white, align=center, inner sep=2pt, font=\sffamily\embF},
+  newbox/.style={box, draw=embNew, fill=embNew!8, dashed, line width=0.6pt},
+  arr/.style={->, draw=black!62},
+  ret/.style={->, draw=black!45, dash pattern=on 2.2pt off 1.6pt},
+  note/.style={font=\sffamily\embS, text=embMute, align=center, inner sep=1pt},
+  scenetag/.style={font=\sffamily\embS, text=white, fill=black, fill opacity=0.55, text opacity=1,
+                   anchor=south west, inner sep=1.5pt, rounded corners=1pt},
+}
+
+\newcommand{\embScene}[2]{%
+  \node[inner sep=0pt, anchor=south west] (scene) at (0,-0.95)
+       {\includegraphics[width=2.9cm,height=2.2cm]{#1}};
+  \draw[black!45, line width=0.4pt] (scene.south west) rectangle (scene.north east);
+  \node[scenetag, anchor=south] at ($(scene.south)+(0,0.06)$) {#2};
+  \coordinate (scene-top) at (1.45,1.25);
+  \coordinate (scene-bot) at (1.45,-0.95);
+  \coordinate (scene-east) at (2.9,0.15);
+}
+
+\newcommand{\embSceneTop}[2]{%
+  \node[inner sep=0pt, anchor=south west] (scene) at (0,-0.95)
+       {\includegraphics[width=2.9cm,height=2.2cm]{#1}};
+  \draw[black!45, line width=0.4pt] (scene.south west) rectangle (scene.north east);
+  \node[scenetag, anchor=north] at ($(scene.north)+(0,-0.06)$) {#2};
+  \coordinate (scene-top) at (1.45,1.25);
+  \coordinate (scene-bot) at (1.45,-0.95);
+  \coordinate (scene-east) at (2.9,0.15);
+}
+
+\newcommand{\embInputPanel}[1]{%
+  \draw[panel] (3.35,-0.95) rectangle (5.65,1.25);
+  \node[paneltitle] at (3.35,1.27) {#1};
+  \draw[arr] (scene-east) -- (3.35,0.15);
+}
+
+\newcommand{\embBackbone}[1]{%
+  \draw[draw=liquidpurple, line width=0.9pt, rounded corners=3pt, fill=liquidpurple!5] (6.1,-0.95) rectangle (8.9,1.25);
+  \node[font=\sffamily\bfseries\fontsize{7.5}{8}\selectfont, text=liquidpurple] at (7.5,1.0) {LFM3-VL-2B};
+  \node[note] at (7.5,0.72) {视觉编码器 + 24 层};
+  \foreach \t [count=\i from 0] in {C,C,G,C,S,C,G,C,S,C,G,C,S,C,G,C,S,C,G,C,S,C,G,C} {
+    \fill[emb\t] ({6.27+0.103*\i},0.0) rectangle ++(0.082,0.5);
+  }
+  \node[note, anchor=west] at (6.24,-0.2) {\tikz\fill[embC] (0,0) rectangle (0.14,0.14); Conv};
+  \node[note, anchor=west] at (7.06,-0.2) {\tikz\fill[embS] (0,0) rectangle (0.14,0.14); SWA};
+  \node[note, anchor=west] at (7.88,-0.2) {\tikz\fill[embG] (0,0) rectangle (0.14,0.14); 全局};
+  \node[font=\sffamily\embS, text=embNew] at (7.5,-0.66) {#1};
+  \draw[arr] (5.65,0.15) -- (6.1,0.15);
+}
+
+\newcommand{\embLoop}[2]{%
+  \draw[ret] (#1) |- (1.45,-1.35) -- (scene-bot);
+  \node[note, anchor=north] at (8.2,-1.39) {#2};
+}

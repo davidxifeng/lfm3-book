@@ -1,0 +1,24 @@
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.blg
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.xdv
+*.dvi
+*.pdf
+/main_zh.bbl
+
+# Build & generated outputs
+/build/
+/output/pdf/
+
+# OS / Python
+.DS_Store
+__pycache__/
+*.pyc

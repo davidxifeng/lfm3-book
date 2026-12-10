@@ -1,0 +1,200 @@
+% !TEX program = xelatex
+% ======================================================================
+% LFM3 技术报告中文版主文件 main_zh.tex
+% 编译：make pdf-zh（或 latexmk -xelatex main_zh.tex）
+% 说明：
+%   - 英文原版保持 main.tex 及 sections/ floats/ tables/ figures/ 不变；
+%   - 中文翻译源码全部位于 zh/ 目录下；
+%   - 使用 XeLaTeX + xeCJK（Noto Serif CJK SC / Noto Sans CJK SC）。
+% ======================================================================
+\RequirePackage{fix-cm}
+\documentclass{article}
+
+\usepackage{liquid_style}
+\hypersetup{pdftitle={LFM3 技术报告}, pdfauthor={Liquid AI}}
+\usepackage{liquid_color}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{makecell}
+\usepackage{float}
+\usepackage[section]{placeins}
+\setlength{\emergencystretch}{3em}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{groupplots}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, backgrounds, calc}
+
+% ======================================================================
+% 中文排版配置（XeLaTeX + xeCJK）
+% ======================================================================
+\usepackage{xeCJK}
+\setCJKmainfont[BoldFont={Noto Serif CJK SC Bold},ItalicFont={Noto Serif CJK SC},AutoFakeSlant=0.17]{Noto Serif CJK SC}
+\setCJKsansfont[BoldFont={Noto Sans CJK SC Bold},ItalicFont={Noto Sans CJK SC},AutoFakeSlant=0.17]{Noto Sans CJK SC}
+\setCJKmonofont[BoldFont={Noto Sans CJK SC Bold}]{Noto Sans Mono CJK SC}
+\xeCJKsetup{CJKmath=true}
+\linespread{1.15}
+\setlength{\headheight}{22pt}
+\setlength{\footskip}{37pt}
+
+% 中文图表/目录/参考文献与页眉本地化
+\renewcommand{\figurename}{\textbf{图}}
+\renewcommand{\tablename}{\textbf{表}}
+\renewcommand{\refname}{参考文献}
+\renewcommand{\shorttitle}{LFM3 技术报告}
+
+\input{zh/figures/embodied_style}
+
+\newcommand{\base}{LFM3-1.7B-Base}
+\newcommand{\lfmtext}{LFM3-1.7B}
+\newcommand{\lfmvl}{LFM3-VL-2B}
+\newcommand{\lfmaudio}{LFM3-Audio-2B}
+\newcommand{\lfmomni}{LFM3-Omni-2B}
+
+\newcommand{\RepoRowURL}[2]{%
+  \raisebox{-0.15\height}{\includegraphics[height=1.30em]{#1}}%
+  & \href{#2}{\texttt{#2}}\\[-0.05em]
+}
+
+\title{LFM3 技术报告}
+
+\author{
+  Liquid AI 团队\footnote{引用时请将作者署名为``Liquid AI (2026)''。完整贡献者名单见第~\ref{sec:contributors}~节（作者名单）。}
+}
+\date{}
+
+\usepackage{hyperref}
+
+\newcommand{\reportdate}{2026 年 11 月 30 日}
+\newcommand{\correspondingemail}{mathias@liquid.ai}
+
+\let\origfootrule\footrule
+\renewcommand{\footrule}{\iffootnote{}{\origfootrule}}
+\renewcommand\footnoterule{\origfootrule}
+
+\begin{document}
+\maketitle
+
+\begin{center}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{@{}>{\centering\arraybackslash}m{1.6em}@{\hspace{0.35em}}l@{}}
+\RepoRowURL{images/logo_hf.png}{https://huggingface.co/collections/LiquidAI/lfm3}
+\end{tabular}
+\end{center}
+\vspace{1.2\baselineskip}
+
+\begin{abstractbox}
+我们推出第三代 Liquid 基础模型（Liquid Foundation Models）——LFM3，这是一套面向手机、笔记本电脑、机器人及其他端侧设备设计的原生多模态模型家族。首个发布版本包含六个 2B 量级模型，均构建于同一个预训练主干网络之上，分别面向本地智能体、视觉、语音、联合音视频理解以及流水线中的快速决策任务。我们采用自动化硬件在环搜索方法，协同设计了主干网络与三个全新的多模态组件：Liquid 视觉编码器以降低 $2.2\times$ 的计算量达到与 Qwen3.5-2B 视觉编码器相当的精度；因果音频编码器可在用户仍在说话时实时处理语音；LiquidCodec 语音编解码器在单 CPU 线程上实现了 $87\times$ 实时速率的解码。主干网络将门控短卷积与滑动窗口注意力及全局注意力相结合，因此仅有四分之一的层需要维护随上下文增长的缓存。该主干网络在 22T 个 token 上完成预训练，并将上下文窗口扩展至 256K 个 token。文本模型在涵盖智能体、工具使用、编程、指令遵循、知识与长上下文的 29 项基准评分上平均取得 49.4 分，高于 Qwen3.5-9B 的 47.2 分。视觉语言模型在 62 项视觉基准测试中平均取得 71.4 分，介于 Gemini 3.5 Flash Lite（70.0 分）与 GPT-5.6 Luna（73.4 分）之间。音频模型支持 18 种语言的语音识别、语音合成与语音翻译，在涵盖全部九种语言评测的模型中取得最低的多语言错误率（九种语言平均 6.03），并在参与语音合成评测的模型中取得最高的 UTMOSv2 自然度评分（3.83）。全模态模型在 Daily-Omni 音视频基准测试中领先参数量更大的 Qwen2.5-Omni-7B 达 8.8 个百分点。所有模型均以开放权重形式发布。
+
+\vspace{0.7\baselineskip}
+{\footnotesize
+\setlength{\tabcolsep}{3pt}%
+\begin{tabular}{@{}l l@{}}
+\textbf{发布日期：} & \reportdate \\
+\textbf{联系邮箱：} & \href{mailto:\correspondingemail}{\texttt{\correspondingemail}}
+\end{tabular}
+}
+\end{abstractbox}
+
+\clearpage
+{\hypersetup{linkcolor=black}
+\setcounter{tocdepth}{2}
+\renewcommand{\contentsname}{目录}
+\footnotesize\makeatletter\renewcommand*\l@section[2]{\addvspace{0.1em}{\bfseries\@dottedtocline{1}{0em}{1.5em}{#1}{#2}}}\renewcommand*\l@subsection{\@dottedtocline{2}{1.5em}{2.3em}}\makeatother\tableofcontents}
+\clearpage
+
+\input{zh/sections/fig_family}
+
+\input{zh/sections/introduction}
+\input{zh/sections/design}
+\input{zh/sections/architecture}
+\input{zh/sections/components}
+\input{zh/sections/pretraining}
+\input{zh/sections/chat}
+\input{zh/sections/posttraining}
+\input{zh/sections/vision}
+\input{zh/sections/audio}
+\input{zh/sections/omni}
+\input{zh/sections/decision}
+\input{zh/sections/deployment}
+\input{zh/sections/specialization}
+\input{zh/sections/related}
+\input{zh/sections/conclusion}
+
+\section{作者名单}
+\label{sec:contributors}
+\textbf{贡献者（按姓氏字母顺序排列）：}
+Mayank Agarwal,
+Rouzbeh Amin Tafreshi,
+Alexander Amini,
+Ishwarya Ananthabhotla,
+Farris Atif,
+Mihir Bafna,
+David Berrios,
+Samuel J.~Broughton,
+Jonathan Buchanan,
+Aldo Gael Carranza,
+Tanush Chopra,
+Tarek Dakhran,
+Song Duong,
+Alfred Eng,
+Fernando Fernandes Neto,
+Sinou\'e Gad,
+Akhilesh Deepak Gotmare,
+Marc H\"ark\"onen,
+Ramin Hasani,
+Brandon Huang,
+Saniya Karwa,
+Calder Katyal,
+Yuri Khrustalev,
+Yongmin Kim,
+Maxime Labonne,
+Aur\'elien Lac,
+Mathias Lechner,
+Simon Sanghyuk Lee,
+Zetian Li,
+Jens L\"ucke,
+Karthik Macherla,
+Anthony Maltsev,
+Piotr Mazurek,
+Leonie Monigatti,
+Edoardo Mosca,
+Tyler Murray,
+Khoi Nguyen,
+Paul Pak,
+Rom N. Parnichkun,
+Anna Piunova,
+Nathan Ranchin,
+Bettina Schlager,
+Sina J. Semnani,
+Tim Seyde,
+Alay Shah,
+Ryan Shubert,
+Satyen Singh,
+Jimmy T.H. Smith,
+Samuel Stevens,
+Aditya Tadimeti,
+Masao Taketani,
+Sergei Tilga,
+Liren Tu,
+Raahul Vignesh,
+Jiahui Wang,
+Kyle Bruce Wheeler,
+Paul Willot,
+Changyi Yang,
+Tianshu Yu,
+Alex Yuan,
+Hongkuan Zhang.
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{section}{参考文献}
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\newpage
+\appendix
+\input{zh/sections/appendix}
+
+\end{document}

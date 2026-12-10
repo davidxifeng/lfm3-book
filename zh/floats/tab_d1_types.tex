@@ -1,0 +1,19 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{l l l}
+\toprule
+\textbf{类型} & \textbf{问题} & \textbf{答案} \\
+\midrule
+yes/no & 二元问题 & $P(\text{yes})$ \\
+choice & 命名选项之一 & 选项、置信度、各选项概率 \\
+choice（multiple） & 任一命名选项 & 所选选项、各选项 $P(\text{yes})$ \\
+score & 2--10 个有序等级之一 & 中位等级、置信度、概率 \\
+text、number、date & 从状态中读取的值 & 值、来源片段、$P(\text{found})$ \\
+number with range & 网格上的估计值 & 中位数、区间（p10, p90） \\
+box、boxes & 一个目标，或全部实例（最多 16 个） & 边框坐标或各边框与数量、$P(\text{found})$ \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{d1 模型支持的问题类型。}若 $P(\text{found})<0.5$，则该值或边框报告为缺失。}
+\label{tab:d1_types}
+\end{table}

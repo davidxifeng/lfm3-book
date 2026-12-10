@@ -1,0 +1,108 @@
+\section{文本模型：LFM3-1.7B}
+\label{sec:posttraining}
+
+\lfmtext{} 从 \base{} 经四个阶段进行后训练（图~\ref{fig:posttrain}）。第一，监督微调（SFT）在广泛的混合数据上教授对话格式、推理与工具调用，并以一个简短的偏好优化步骤收尾，可消除大部分重复循环。第二，混合强化学习（RL）在多个领域的大量单轮任务上进行训练。第三，从混合强化学习的检查点出发，我们训练六个专家强化学习教师模型，并通过多领域同策略蒸馏（MOPD）~\citep{xiaomi2026mimov2flash, yang2026nemotroncascade2} 将它们蒸馏回该检查点。最后，智能体强化学习在 Hermes Agent、Pi 和 OpenClaw 等现有智能体运行框架内部训练模型。
+
+\input{zh/floats/fig_posttrain}
+
+\subsection{监督微调}
+\label{subsec:sft}
+
+SFT 分两个阶段训练：先在完整的混合数据上训练，再在规模更小、质量更高的数据上训练，随后进行重复消除步骤（表~\ref{tab:sft}）。两组混合数据均涵盖 14 个领域：通用、对话、知识、指令遵循、多语言、数学、代码、长上下文、软件工程、终端使用、工具使用、客服智能体、搜索与办公工作。其中大部分智能体数据是在 OpenClaw、Hermes Agent、Pi、OpenCode 和 OpenHands 等现有智能体运行框架内记录的，使用各自的系统提示词和内置工具。我们自动屏蔽以下助手的轮次的损失：推理或工具调用格式损坏、调用未知工具或缺少必需参数、推理过长、重复循环以及内容为空。
+
+第一阶段以恒定的学习率在完整混合数据上训练五个轮次（epoch），上下文长度先为 64K，后为 128K。第二阶段以 192K 上下文在高质量混合数据上训练四个轮次；该混合数据保留了完整混合数据部分来源的子集，并加入了部分提示词经验证或重新生成的版本。它延续第一阶段的优化器状态，并使学习率退火下降。
+
+\input{zh/floats/tab_sft}
+
+\paragraph{重复消除。}\label{par:repetition_removal} 第二阶段之后，我们的重复基准测试（对指令遵循和数学提示词采样响应）中约五分之一的模型响应会陷入循环：模型反复重复同一段文本，直至耗尽词元。我们用 Antidoom~\citep{liquid2026antidoom} 消除其中大部分循环，它应用了 Antislop~\citep{paech2025antislop} 的最终词元偏好优化（FTPO）。首先，我们对一组提示词采样响应，找到每个循环的起始位置，即随后至少重复四次的一个文本片段的第一个词元。然后在该位置构建一个偏好对：循环词元为被拒绝词元，从模型采样得到的连贯替代项为被选词元。最后，用 FTPO 在这些偏好对上训练；FTPO 是直接偏好优化（DPO）~\citep{rafailov2023direct} 的一种变体，只在最后一个位置改变被选词元和被拒绝词元的对数几率（logits）。两个均方误差项使其他对数几率与参考模型保持接近，而一旦被选词元领先达到固定幅度，偏好损失即关闭。
+
+我们在全部线性层和输出头上训练秩为 512 的低秩适配器（LoRA）~\citep{hu2022lora}，使用约 12,000 个偏好对，并将其合并进模型。一旦被选词元在 35\% 的偏好对上获胜，训练即停止，因为继续训练到该点之后会使模型产生更多循环。
+
+在该基准测试上，循环响应的占比从 20.5\% 降至 0.4\%。该步骤前后评估的九个基准测试中，有八个平均提高了 5.76 分；AIME 2025 上的平均响应长度从 31,561 个词元降至 12,254 个词元，因为许多长响应原本正是运行至输出上限为止的循环。
+
+将同一步骤应用于两个阶段的中间检查点后，每个检查点的循环响应占比均降至 1\% 以下，且所有检查点在推理、代码、指令遵循和工具使用基准上的表现均有所提升。在需要长推理的基准上增益最大，因为在那里循环会耗尽输出预算，导致答案始终无法写出。
+
+\subsection{混合强化学习}
+\label{subsec:mixed_rl}
+
+混合强化学习在 11 个领域的单轮任务上训练。每个任务都有各自的验证器，以规则、单元测试、SQL 查询或 LLM 裁判对响应评分。每个数据源都有一个采样权重，根据其提供的学习信号量以及数据质量与数量确定。附录~\ref{app:details} 中的表~\ref{tab:mixed_rl_data} 给出了各领域的占比及任务验证方式。
+
+\paragraph{强化学习目标。} 所有强化学习阶段均优化同一种 GRPO 风格的目标~\citep{shao2024deepseekmath}，区别仅在于启用了其中哪些可选组件（表~\ref{tab:rl_objective}）。对于提示词 $x$，推理引擎从 rollout 策略 $\mu$ 中采样一组 $G$ 个响应 $y_1, \dots, y_G$。每个响应获得奖励 $r_i$ 和优势 $\hat{A}_i = (r_i - \operatorname{mean}_j r_j)/s$，其中尺度 $s$ 为该组奖励的标准差或 1。目标为
+\begin{equation}
+\label{eq:rl_objective}
+\begin{gathered}
+\mathcal{J}(\theta) = \mathbb{E}_{x,\; y_{1:G} \sim \mu}\Big[\operatorname{Agg}_{i,t}\big(w_{i,t}\,\ell_{i,t}(\theta) - \beta_{\mathrm{KL}}\,\kappa_{i,t}(\theta)\big)\Big], \\
+\ell_{i,t}(\theta) = \min\big(\rho_{i,t}\hat{A}_i,\; \operatorname{clip}(\rho_{i,t}, 1-\epsilon_{\mathrm{low}}, 1+\epsilon_{\mathrm{high}})\,\hat{A}_i\big),
+\end{gathered}
+\end{equation}
+其中 $t$ 为 $y_i$ 的词元索引，$\rho_{i,t} = \pi_\theta / \pi_{\mathrm{old}}$ 是词元 $t$ 在训练后策略与步骤开始时其副本之间的概率比。对于负优势，双重裁剪（dual clip）将 $\ell_{i,t}$ 下界限定为 $c\,\hat{A}_i$。权重 $w_{i,t} = \min(\pi_{\mathrm{old}} / \mu,\, C)$ 是在 $C$ 处截断的词元级重要性权重，用于校正 rollout 策略与训练后策略之间的差异，该差异源自推理引擎与训练器之间的差别，以及落后于训练的异步 rollout。惩罚项 $\kappa_{i,t} = \pi_{\mathrm{ref}}/\pi_\theta - \log(\pi_{\mathrm{ref}}/\pi_\theta) - 1$ 是至参考模型 $\pi_{\mathrm{ref}}$ 的 KL 散度的 k3 估计量，该参考模型为本阶段的起始检查点。$\operatorname{Agg}$ 或为词元均值（token-mean），在整组所有词元上平均，长响应权重更大；或为序列均值后词元均值（seq-mean-token-mean），先在每个响应内平均，使每个响应权重相同。奖励为 $r_i = R(x, y_i) - P_{\mathrm{over}}(|y_i|) + B_{\mathrm{len}}(y_i)$，其中 $R$ 为任务奖励，过长惩罚 $P_{\mathrm{over}}$ 在响应上限前的最后 $L_c$ 个词元内从 0 线性增至 $\lambda$，如 DAPO 的软过长惩罚~\citep{yu2025dapo}；长度奖励 $B_{\mathrm{len}}$ 见下文。
+
+\input{zh/floats/tab_rl_objective}
+
+\paragraph{训练设置。} 与 Dr.~GRPO~\citep{liu2025understanding} 一致，混合强化学习不按标准差除优势（$s = 1$）。每一步使用 256 个提示词、每个提示词 16 个响应，提示词长度至多 64K 个词元，响应至多 32K 个词元，rollout 至多落后训练三个步骤。每个批次仅用于一次优化器步进，因此 $\rho_{i,t} = 1$，仅 $w_{i,t}$ 校正离策略 rollout。本轮训练持续 620 步，学习率为 $4\times10^{-6}$。
+
+\paragraph{长度奖励。} 强化学习过程中响应变长，尤其是推理任务。从第 400 步起，我们加入长度奖励：奖励较短的响应，但不改变哪些响应被判为正确。它仅在该组中至少两个响应达到组内最高任务得分 $v^*$ 时才在该组内生效，且仅作用于这些最高响应的奖励。长度为 $L_i$ 的最高响应获得
+\begin{equation}
+B_{\mathrm{len}}(y_i) = -\alpha_{\mathrm{len}}\, v^*\, \operatorname{clip}\Big(\frac{L_i - \bar{L}}{\bar{L}}, -1, 1\Big),
+\end{equation}
+其中 $\bar{L}$ 为最高响应的平均长度。负奖励被上限限定为与得分较低的最佳响应之间奖励差距的一半，因此奖励绝不会使较差的响应超过较好的响应。长度 $L_i$ 计为思考词元加上答案词元的一半，因此长度奖励主要缩短推理。$\alpha_{\mathrm{len}}$ 在 100 步内从 0 线性升至 0.02。从第 400 步至训练结束，GPQA Diamond、IFBench、MMLU-Pro~\citep{wang2024mmlupro} 和 MATH-500 上的平均响应长度减少约 30\%，而 AIME 2025 保持不变。
+
+\paragraph{结果。} 混合强化学习使表~\ref{tab:text} 中几乎每个基准测试平均提高 13.3 分。这一增益还惠及多轮智能体基准测试，尽管混合强化学习仅在单轮任务上训练。
+
+\subsection{多领域同策略蒸馏}
+\label{subsec:mopd}
+
+混合强化学习在某些领域仍存在差距，因此我们为每个领域训练一个专家教师模型，并将其全部蒸馏进一个模型。每个教师模型都是从混合强化学习检查点出发、在其自身环境上进行的一次强化学习运行（表~\ref{tab:mopd-teachers}）。六个领域分别为代码、数学、工具使用、长上下文、智能体工作与企业工作流。教师模型仅以强化学习训练，这比先监督微调再强化学习的训练更稳定，且引发的回归更少。
+
+\input{zh/floats/tab_posttrain_experts}
+
+MOPD~\citep{yang2026nemotroncascade2} 在全部六个教师模型的环境中同时以混合强化学习检查点的自身 rollout 进行训练。在同策略蒸馏~\citep{agarwal2024policy, gu2024minillm} 中，学生模型采样自身响应，并学习在这些响应上匹配教师模型的词元级分布。每个训练提示词都带有其环境标签，标签决定使用哪个教师模型 $\pi_{T_j}$。损失将式~\ref{eq:rl_objective} 的策略项替换为至教师模型的反向 KL 散度的逐词元估计：
+\begin{equation}
+\mathcal{L}_{\mathrm{MOPD}}(\theta) = \mathbb{E}_{j,\; x \sim \mathcal{D}_j,\; y \sim \mu}\Big[\operatorname{Agg}_{t}\big(\min(\kappa^{T_j}_{t}(\theta),\, 10)\big)\Big], \qquad \kappa^{T}_{t} = e^{\delta_{t}} - \delta_{t} - 1,
+\end{equation}
+其中 $\delta_{t} = \log \pi_{T}(y_{t} \mid x, y_{<t}) - \log \pi_\theta(y_{t} \mid x, y_{<t})$。项 $\kappa^{T}$ 是 $D_{\mathrm{KL}}(\pi_\theta \,\|\, \pi_T)$ 的 k3 估计量，裁剪上限为 10，$\operatorname{Agg}$ 为序列均值后词元均值（seq-mean-token-mean）。该损失不使用任务奖励，其梯度直接求取，而不经由策略梯度估计。
+教师模型为学生响应的每个词元打分，因此即使在结果奖励几乎恒为零的任务上也能提供学习信号。训练提示词在六个环境间均匀采样，因此每个教师模型监督约六分之一的提示词。
+
+\paragraph{结果。} 学生模型在代码、数学和智能体工作上保留了各教师模型增益的 89--95\%，在工具使用和企业工作流上超过了其教师模型，在长上下文上保留了 59\%（表~\ref{tab:mopd-teachers}）。多教师同策略蒸馏中学生超过其单任务教师模型的情况亦有报道~\citep{ma2026mopdmultiteacheronpolicydistillation}。
+
+\subsection{智能体强化学习}
+\label{subsec:agentic_rl}
+
+MOPD 之后，我们使用式~\ref{eq:rl_objective} 的目标，在多轮智能体环境上以回合级结果奖励进行训练（表~\ref{tab:rl_objective}）。该混合数据包含 20,000 个来自六个来源的任务，涵盖生产力任务与技能使用、信息检索、多步问题求解、专业知识工作和业务工作流自动化，在 OpenClaw、Hermes Agent 和 Pi 智能体运行框架中运行。每个环境计算自身得分，若提供了评估量规则使用 LLM 裁判。训练每步使用 320 个提示词、每条提示词 8 个 rollout，学习率为 $2\times10^{-6}$。我们使用的最大提示词长度为 32K 个词元，响应长度为 96K 个词元，二者共同填满 128K（即 131,072 个词元）的训练上下文，每回合上限为 50 轮。我们选取第一个轮次结束时的检查点。
+
+\paragraph{结果。} 现有基准测试可能无法完全捕捉智能体能力的某些提升，例如智能体运行框架中更可靠的技能使用，但智能体强化学习在智能体基准测试上带来了最大的提升。SWE-bench Verified 从 37.20 升至 43.40，MCP-Atlas 从 27.36 升至 32.57，Terminal-Bench 2.1 从 7.87 升至 12.92，Claw-Eval pass\textasciicircum{}3 从 46.73 升至 51.40（表~\ref{tab:text}）。排除这四个基准测试和三个 AA-Omniscience 得分后，其余 22 项得分平均变化 1.5 分（两个方向均可能）。本阶段 AA-Omniscience 指数从 $-19.50$ 升至 0.50，因为非幻觉率从 64.72 升至 92.93，而准确率从 11.67 降至 7.07。
+
+\subsection{强化学习基础设施}
+\label{subsec:rl_infra}
+
+所有强化学习阶段（包括 MOPD）均运行在基于 verl~\citep{sheng2024hybridflow} 和 SGLang~\citep{zheng2024sglang} 构建的同一基础设施上。即使在参数量 1.7B 的情况下，生成 rollout 仍是强化学习成本的重要组成部分。按照训练与推理 GPU 的通常比例，训练器在混合强化学习的每一步中有 13\% 的时间等待 rollout，约三分之二的时间更新策略；在智能体强化学习的每一步中，等待 rollout 的时间则不到十分之一。在智能体强化学习中，环境的数量与可靠性也限制了训练，因此该基础设施既要扩展生成规模，也要扩展环境与沙箱规模。同一基础设施也为我们的视觉语言模型（第~\ref{sec:vision}~节）使用图像与视频运行强化学习。
+
+\paragraph{环境与运行框架。} 添加一个环境（包括带有自身智能体运行框架的多轮环境）仅增加训练数据，并不改变运行框架或训练器。运行框架只能通过其对话 API 调用访问模型，因此我们拦截这些调用，并将其发送到训练任务的推理引擎。任何使用标准对话 API 的运行框架皆可用于训练。我们以与任务相同的方式混合各运行框架。当多个运行框架都能执行某任务时，每次 rollout 随机选取一个，从而训练不会偏向单一运行框架的提示词、工具模式（schema）或历史处理方式。
+
+\paragraph{沙箱。} 智能体回合在与 GPU 集群分离的弹性 CPU 云上的沙箱中运行，因此沙箱数量随 rollout 数量而增长，而非随 GPU 数量增长。智能体强化学习最高可并行运行 2,560 个回合，总计约 150,000 个回合。在这一规模下，一些回合会因与模型无关的原因失败，例如沙箱无法启动、工具服务器崩溃、运行框架挂起，或裁判调用超时。若对这些回合给予零奖励，则会惩罚可能本就正确的行为，而这种噪声随环境数量增长。因此，因策略外原因失败、或得分无法测量的回合，其优势取零而非奖励取零。在已发布模型背后的各轮训练中，此类失败影响远低于 1\% 的回合。
+
+\paragraph{词元进、词元出。} 策略梯度必须在策略采样得到的词元上计算，但运行框架与模型之间只交换文本。它在每次调用时发送整个对话，而其发送的历史往往并非模型生成的内容。运行框架会丢弃较早的推理、改写工具调用标识符，或重新序列化工具参数，而对话模板本身也会移除最近一条用户消息之前各轮的推理（第~\ref{sec:chat}~节）。重新对该历史进行词元化会得到策略从未采样过的词元。因此我们将词元序列保存在 rollout 一侧。当一次调用只是追加工具结果或用户消息时，其提示词即为先前的提示词、已采样词元与新渲染的消息，因而不会重新词元化任何较早的词元。运行框架丢弃的推理会在此检查之前恢复，因此仅丢弃推理不会破坏序列。当历史以其他任何方式变化时，它将被重渲染，该回合以新序列继续。每个序列恰好包含推理引擎处理过的词元，因此重新渲染绝不会使 rollout 词元与训练词元错位；它只是将一个回合拆分为多个训练序列，而这些序列共享该回合的奖励。
+
+\paragraph{解耦训练。} 训练与 rollout 相互解耦：训练器与推理引擎运行在两个互不相交的 GPU 池上。我们为每轮训练设定训练与推理 GPU 的比例，使两个池都保持忙碌，推理引擎不间断地生成。各组 rollout 一经完成即送至训练器，训练器在每次优化器步进后将新权重发送给推理引擎。此时尚在运行的请求会被中断，随后使用新权重继续，正如 AReaL~\citep{fu2025areal} 和 PipelineRL~\citep{piche2025pipelinerl} 那样，因此长回合不会在每次更新时被丢弃，一条响应可由策略的多个版本采样。因此训练是异步且略微离策略的。每个词元都记录采样它的策略版本，我们使用的最大时效差（staleness）为 3，因此任何一组都不会落后于训练器超过三个策略版本。式~\ref{eq:rl_objective} 的重要性权重 $w_{i,t}$ 校正剩余的差距。在实践中，各组平均只有一步之新，推理引擎与训练器之间的逐词元 KL 散度在已发布模型背后各轮训练中始终低于 $10^{-3}$。MOPD 使用相同设置，另加一个供教师模型使用的 GPU 池。
+
+\subsection{评估}
+\label{subsec:text_eval}
+
+\paragraph{设置。} 我们将 \lfmtext{} 与 LFM2.5-2.6B~\citep{liquid2026lfm25}、MiniCPM5-2B~\citep{openbmb2026minicpm5}、Gemma 4 E4B~\citep{gemma2026gemma4}、Qwen3.5-4B 和 Qwen3.5-9B~\citep{qwen2026qwen35} 在七个分组的 29 项得分上进行比较：智能体、工具使用、智能体代码、代码、指令遵循、知识和长上下文（表~\ref{tab:text}）。所有模型均使用 vLLM~\citep{kwon2023efficient} 以 BF16 服务，上下文长度为各自的全长，即 \lfmtext{}、Qwen3.5-4B 和 Qwen3.5-9B 为 262,144 个词元，其余三个模型为 131,072 个词元。除非另有说明，每项评估均使用温度 0.6、top-$p$ 0.95，不设上下文长度以外的输出上限。附录~\ref{app:text_eval} 列出了各基准测试的设置。平均值是 29 项得分的未加权均值。
+
+\input{zh/floats/tab_text}
+
+\paragraph{\lfmtext{} 在六个模型中的平均分最高。} 其 29 项得分平均为 49.37，领先于参数量五倍以上的 Qwen3.5-9B（47.24），也远高于其前代 LFM2.5-2.6B（31.55）。它在 29 项得分中的 28 项上均优于 LFM2.5-2.6B。
+
+\paragraph{领先来自于智能体、工具使用和指令遵循。} 在七个智能体基准测试上，\lfmtext{} 平均为 44.4，而 Qwen3.5-9B 为 37.9。最大的差距出现在浏览器与业务应用中的长任务上，例如 AutomationBench，它得分为 41.29，而 Qwen3.5-9B 为 15.10。它在四个工具使用基准测试中的两个上领先，分别为 BFCL V4~\citep{patil2025bfcl} 和 ToolSandbox~\citep{lu2024toolsandbox}，并在四项指令遵循得分上全部最佳。在这些分组中，其最大差距在 MCP-Atlas：32.57 对 Qwen3.5-9B 的 42.67。
+
+\paragraph{更大的模型知道得更多，但 \lfmtext{} 很少猜测。} 在 GPQA Diamond~\citep{rein2024gpqa} 上，\lfmtext{} 得 63.37，Qwen3.5-9B 得 80.40。搜索缩小了差距：在 Humanity's Last Exam~\citep{phan2025hle} 上，\lfmtext{} 使用工具时从 7.17 升至 13.90，高于使用相同工具的 Qwen3.5-4B。在 AA-Omniscience 上，它的准确率在六个模型中最低，但指数是唯一为正的，因为它对无法回答的大多数问题会拒绝作答，而非猜测。
+
+\paragraph{智能体代码与长上下文检索仍显薄弱。} \lfmtext{} 在 LiveCodeBench v6~\citep{jain2024livecodebench} 上得分最高，但在三个智能体代码基准测试上平均仅 26.4，而 Qwen3.5-9B 为 34.7。在 128K 的 RULER~\citep{hsieh2024ruler} 上，它得分为 65.56，而两个 Qwen3.5 模型分别为 84.63 和 87.11，相比 LFM2.5-2.6B 的 1.15 有所提升。我们推荐 \lfmtext{} 用于本地智能体、工具调用、结构化输出和针对某一领域的微调，在知识密集型任务上结合检索或搜索，而不推荐用于智能体代码或复杂的多步推理。
+
+\paragraph{每个阶段提升不同的技能。} 表~\ref{tab:text} 中的 SFT、混合强化学习和 MOPD 各列展示了发布前的检查点。混合强化学习贡献了指令遵循的大部分增益，IFBench 从 48.16 升至 72.45，IFStruct 从 61.80 升至 94.75；也贡献了工具使用的增益，BFCL V4 从 58.52 升至 68.22。MOPD 在竞技编程、企业工作流、对话工具使用和长上下文上帮助最大，LiveCodeBench Pro 从 6.29 升至 30.54，EnterpriseOps-Gym 从 14.18 升至 26.66，$\tau^3$-bench 从 56.36 升至 68.19，128K 的 RULER 从 60.55 升至 67.47。随后智能体强化学习提升了智能体运行框架内的智能体代码与工具使用，并使 AA-Omniscience 指数转正（第~\ref{subsec:agentic_rl}~节）。
+
+\input{zh/floats/fig_posttrain_progress}
+\paragraph{MOPD 使响应变长。} 使用混合强化学习后平均响应长度下降 10\%，使用 MOPD 后上升 30\%，之后变化不大（图~\ref{fig:posttrain_progress}）。下降源自混合强化学习的长度奖励，它使 GPQA Diamond 响应缩短约三分之一（第~\ref{subsec:mixed_rl}~节）。上升主要来自数学领域：MOPD 使 AIME 2025 响应变长 64\%，得分上升 18.78 分（附录~\ref{app:details} 中的表~\ref{tab:posttrain_results} 与表~\ref{tab:posttrain_length}），这与学生模型采纳了其数学教师模型更长的推理相一致。
+
+\paragraph{推荐采样参数。} 对于对话、工具使用、智能体和代码，我们推荐温度 0.1、top-$k$ 50、重复惩罚 1.1。对于数学与 STEM 推理，我们推荐温度 1.0、top-$p$ 0.95、top-$k$ 20。

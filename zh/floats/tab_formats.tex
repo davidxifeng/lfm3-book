@@ -1,0 +1,19 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{l c c c c c c}
+\toprule
+\textbf{模型} & \textbf{BF16} & \textbf{FP8} & \textbf{NVFP4} & \textbf{GGUF} & \textbf{MLX} & \textbf{ONNX} \\
+\midrule
+\base{}        & \checkmark & -- & -- & -- & -- & -- \\
+\lfmtext{}     & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark \\
+\lfmvl{}       & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark \\
+\lfmaudio{}    & \checkmark & -- & -- & \checkmark & \checkmark & \checkmark \\
+\lfmomni{}     & \checkmark & -- & -- & \checkmark & \checkmark & \checkmark \\
+d1-2B          & \checkmark & -- & -- & \checkmark & \checkmark & \checkmark \\
+d1-Omni-2B     & \checkmark & -- & -- & \checkmark & \checkmark & \checkmark \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{已发布检查点的格式。}BF16、FP8 与 NVFP4 面向 GPU 服务；GGUF（\texttt{llama.cpp}）、MLX（Apple silicon）与 ONNX（ONNX Runtime）面向端侧推理。}
+\label{tab:formats}
+\end{table}

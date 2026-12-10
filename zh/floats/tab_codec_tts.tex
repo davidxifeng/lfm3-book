@@ -1,0 +1,69 @@
+\begin{table*}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccccc}
+\toprule
+& \multicolumn{1}{c}{\textbf{LibriSpeech test-clean}}
+& \multicolumn{2}{c}{\textbf{Seed-TTS}}
+& \multicolumn{5}{c}{\textbf{FLEURS}} \\
+\cmidrule(lr){2-2}\cmidrule(lr){3-4}\cmidrule(lr){5-9}
+\textbf{编解码器}
+& EN & EN & ZH & DE & FR & ZH & JA & KO \\
+& WER & WER & CER & WER & WER & CER & CER & CER \\
+\midrule
+\textbf{LiquidCodec BF16}
+& \textbf{3.15} / \textbf{3.31}
+& \textbf{3.50} / \textbf{3.39}
+& \textbf{1.19} / \textbf{3.01}
+& \textbf{5.30} / \textbf{3.20}
+& 6.91 / \textbf{3.12}
+& 8.82 / \textbf{3.02}
+& 7.29 / \textbf{3.05}
+& 8.36 / \textbf{2.97} \\
+\textbf{LiquidCodec Q4\_0}
+& 3.18 / 3.22
+& 3.54 / 3.31
+& 1.20 / 2.92
+& 5.38 / 3.12
+& \textbf{5.26} / 3.04
+& 7.84 / 2.94
+& 7.32 / 2.98
+& 6.71 / 2.88 \\
+X-Codec 2
+& 4.19 / 3.27
+& 5.65 / 3.24
+& 1.44 / 2.85
+& 5.44 / 3.08
+& 6.37 / 3.01
+& 7.86 / 2.86
+& \textbf{5.40} / 2.94
+& 6.22 / 2.87 \\
+NanoCodec
+& 3.32 / 3.19
+& 3.95 / 3.29
+& 1.27 / 2.88
+& 5.36 / 3.01
+& 7.72 / 3.02
+& \textbf{7.45} / 2.91
+& 5.58 / 2.84
+& \textbf{5.96} / 2.86 \\
+Mimi（12 个码本）
+& 6.27 / 2.89
+& 6.15 / 2.98
+& 2.12 / 2.53
+& 6.14 / 2.78
+& 8.73 / 2.67
+& 8.35 / 2.53
+& 6.27 / 2.49
+& 9.81 / 2.54 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{\textbf{语音生成消融实验。}
+每个单元格给出词错误率或字错误率（\%，越低越好）／UTMOSv2（越高越好）。
+所有 TTS 模型均采用预训练的 LFM3-1.7B 主干网络，配有六层自回归深度解码器。语音仅根据文本生成，不使用参考语音提示。
+结果汇总了三次生成试验。}
+\label{tab:codec_tts}
+\end{table*}

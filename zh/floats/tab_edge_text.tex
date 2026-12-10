@@ -1,0 +1,8 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\resizebox{\linewidth}{!}{\input{zh/tables/edge_text}}
+\caption{\textbf{\lfmtext{} 的端侧推理}，使用 \texttt{llama.cpp}（Q4\_0 权重，32K 上下文，批大小为 1，生成 100 个词元，GPU 卸载）。预填充与解码速度单位为词元/秒，峰值内存单位为 GB。每列最优值以粗体显示。最后一行给出 \lfmtext{} 相对每项指标最优基线的优势（预填充与解码为吞吐量之比，内存为基线与 \lfmtext{} 之比）。在 AMD 设备上，峰值内存为同一次运行中主机峰值与 GPU 峰值之和，可能略微高估实际用量。在 Apple 设备上，峰值内存为进程占用量，其中包括 Metal 分配。}
+\label{tab:edge_text}
+\end{table}

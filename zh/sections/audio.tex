@@ -1,0 +1,78 @@
+\section{音频模型：LFM3-Audio-2B}
+\label{sec:audio}
+
+\lfmaudio{} 可接受文本或音频输入，并以文本、语音或交错的文本与语音形式作出回应。它支持语音识别（ASR，包括实时转写）、语音合成（TTS）、语音翻译、语音聊天、口语工具调用，以及对语音、声音与事件的通用音频理解。识别、合成与翻译覆盖 18 种语言（按英式英语与美式英语分别计，共 19 个语言区域）。它使用自研因果音频编码器（第~\ref{subsec:aenc}~节），并以并行深度解码器（第~\ref{subsec:depth}~节）和 LiquidCodec（第~\ref{subsec:speechgen}~节）生成语音。图~\ref{fig:audio_arch} 展示了完整模型。它有 2B 个参数，上下文长度为 32K 个词元。
+
+\input{zh/floats/fig_audio_arch}
+
+\paragraph{生成模式。}主干网络通过特殊词元切换输出模态。在文本模式下，它生成文本与工具调用。在语音模式下，它生成编解码器帧，直至发出结束音频帧。在交错模式下，它交替生成 6 个文本词元与 12 个语音帧（0.96\,s 音频），直至文本生成完毕，随后生成其余语音。对于纯文本答案，模型可在作答前先在思考块中进行推理。
+
+生成模式由状态机驱动。生成始终从文本模式开始并以文本模式结束，特殊词元负责在文本与其他模式之间切换。因此，一轮回复可以混合多种输出模态。例如，在工具调用中，模型以文本形式写出调用、以语音描述自己正在做的事情，并返回文本以补充元数据。可以通过强制输出某个模式的特殊词元来启用该模式，也可以通过掩码将其禁用。
+
+实时转写有自己专门的特殊生成模式。模型在聆听 12 帧（0.96\,s）与生成文本之间交替，直到特殊词元将其切回聆听模式。在大多数设备上，预填充这 12 帧并生成相应文本所需时间不到 0.96\,s，因此模型能够跟上实时音频，在用户说话的同时完成转写。
+
+\subsection{训练}
+\label{subsec:audio_training}
+
+\lfmaudio{} 从 \base{} 出发，经过五个阶段训练：音频适配、音频中期训练、SFT、两个并行分支的强化学习，以及合并。两个适配阶段将 \base{} 与预训练音频编码器和随机初始化的并行深度解码器连接起来。第一阶段仅在多语言 ASR 数据上训练音频投影器，第二阶段仅在 TTS 数据上训练深度解码器。随后，音频中期训练和 SFT 训练全部权重。强化学习从 SFT 检查点并行运行两个分支。音频强化学习之后是用于口语工具调用的智能体强化学习；文本强化学习仅以文本训练语言模型，采用第~\ref{subsec:mixed_rl}~节中的混合强化学习，并加入工具使用教师模型的任务（第~\ref{subsec:mopd}~节）。最后，两个强化学习检查点通过任务算术合并~\citep{ilharco2023editing}。
+
+\paragraph{音频中期训练与 SFT。}
+音频中期训练从 \base{} 文本主干网络出发，并结合预训练音频编码器以及已预热的深度解码器与音频投影器。SFT 从最终的中期训练检查点初始化。
+两个阶段均使用 AdamW，权重衰减为 0.1。中期训练的峰值学习率为 $5\times10^{-5}$，SFT 的峰值学习率为
+$5\times10^{-6}$，均采用短暂的线性预热后接余弦衰减。
+样本被打包为 32K 个词元的上下文。
+训练损失是文本损失（权重 0.6）与深度解码器音频损失（权重 0.4）的加权和。
+模型还通过量化感知训练（QAT）为 4-bit 部署做好准备，以适配 \texttt{llama.cpp} 的 Q4\_0 布局。
+
+附录~\ref{app:details} 中的表~\ref{tab:audio_mt_sft_data} 概述了两个阶段使用的数据配比。
+音频中期训练侧重数据规模与多样性。
+音频数据约有 1.1M 小时，来自开源与专有来源，覆盖多种语言、任务、录音时长与声学条件。
+语音识别占比最大（38\%），英文与其他语言大致各半；其次是语音到语音聊天（20\%）、语音合成（8\%）、工具调用、音频理解与语音翻译。
+我们还混入来自文本中期训练的大量纯文本数据（占 20\% 的位置），以保留主干网络的文本能力。
+大多数音频来源被重复使用两到六次，最大的语料（多语言 ASR 与语音翻译）则接近只使用一次。
+
+在 SFT 阶段，重点转向质量更高、规模更小的数据。
+几个大型中期训练来源被完全舍弃，或仅保留为小型重放集。
+同时补充了新的针对性数据：困难多语言 ASR、流式 ASR、翻译，以及语音输入、文本输出的推理。
+大部分配额用于交互式用例。工具调用从 5\% 增长到 34\%，口语工具调用与纯文本工具调用大致各半。语音到语音聊天增长到 25\%，现在还包括安全与澄清对话。音频理解大约翻倍，达到 10\%。
+多语言语音合成被限制为我们自研的高质量音色。
+
+\paragraph{音频强化学习。}音频 GRPO 阶段以式~\ref{eq:rl_objective} 为目标，在语音生成、识别、翻译、口语对话、音频理解与口语工具调用上训练 SFT 检查点。由于深度解码器在 $K$ 次并行传递中逐次揭示每帧音频的码本，逐词元比率 $\rho_{i,t}$ 被替换为每条回应一个比率 $\rho_i = \exp\big((\log \pi_\theta(y_i \mid x) - \log \pi_{\mathrm{old}}(y_i \mid x)) / L_i\big)$，其中对数似然覆盖文本词元，并且对每一帧覆盖各次传递中在已揭示码本条件下揭示的码本，
+\begin{equation}
+\label{eq:audio_traj}
+\log \pi_\theta(y_i \mid x) = \sum_{t \in \mathcal{T}_i} \log \pi_\theta(y_{i,t} \mid x, y_{i,<t}) + \sum_{f \in \mathcal{F}_i} \sum_{k=1}^{K} \sum_{c \in R_{i,f,k}} \log \pi_\theta\big(a_{i,f,c} \mid x, y_{i,<f}, a_{i,f,R_{i,f,<k}}\big),
+\end{equation}
+其中 $\mathcal{T}_i$ 为文本词元，$\mathcal{F}_i$ 为音频帧，$R_{i,f,k}$ 为第 $k$ 次传递中揭示的第 $f$ 帧码本。长度 $L_i = |\mathcal{T}_i| + Q\,|\mathcal{F}_i|$ 将每个文本词元与每个码都计为一个动作，其中 $Q = 12$ 为码本数量。优势除以组的标准差；每条回应先在其自身动作上取平均，再对各回应取平均；不使用 KL 惩罚、超长惩罚或长度奖励；每个批次只更新一次。
+
+回应中的任何语音都依据其 Whisper~\citep{radford2023robust} 转写进行评分。ASR 按其相对于参考转写的错误率获得奖励。验证器检查选择题、工具调用与数学答案。其他答案由大语言模型评判者评分：它将组内各回应两两比较，并结合与参考答案的重叠程度，后者用于翻译、音频问答与描述生成。当这些答案以语音形式说出时，评分还会乘以语音质量及其与模型自身文本的忠实程度。对于口语工具调用等多轮对话，我们监督随机一轮助手回合。TTS 主要按转写与脚本的接近程度获得奖励，以错误率以及 Whisper 为脚本分配的似然来衡量，并以较小的权重计入语音质量。质量由预测的 MOS 与说话人相似度项组合而成。对于脚本化语音，还包括一个成对偏好模型：该模型从音频中期训练检查点微调而来，训练数据为超过 50,000 条人类自然度评判。最后，如同 DAPO 的动态采样~\citep{yu2025dapo} 那样，奖励几乎完全相等的组不携带学习信号，会被新提示替换。
+
+\paragraph{音频智能体强化学习。}
+在多领域音频强化学习之后，我们在 General Agent 环境中进一步训练口语工具调用。该环境由 Prime Intellect 的 verifiers 库~\citep{primeintellect2026generalagent} 实现，采用式~\ref{eq:rl_objective} 的目标，优势经组标准化，并使用长度归一化的序列级似然比。每个样本
+是一条交互轨迹，文本与音频的对数似然由式~\eqref{eq:audio_traj} 在各助手回合中跨模型生成的动作累积而成，并以中间的工具反馈为条件。
+工具输出不计入似然。我们为每个任务采样八条轨迹，在 2,635 个任务上训练三个时期，
+轮次上限为八轮。令 $v_i \in [0,1]$ 表示环境的任务得分。我们将干净完成定义为自然终止，且最终回应的口语文本与音频帧均非空。轨迹奖励为
+\begin{equation}
+    r_i =
+    \begin{cases}
+        0, & \text{if the trajectory is truncated}, \\
+        v_i, & \text{if it terminates cleanly}, \\
+        \frac{1}{2}v_i, & \text{otherwise}.
+    \end{cases}
+    \label{eq:audio_agentic_reward}
+\end{equation}
+因此，完整任务得分要求干净完成，而即使已达到所需的环境状态，被截断的轨迹也得到零奖励。
+
+\paragraph{合并。}音频与文本强化学习检查点在两者共同的起点 SFT 检查点上合并。我们在音频与文本基准上比较了若干合并算法与权重，最终采用任务算术 $\theta = \theta_{\mathrm{SFT}} + \lambda_a(\theta_{\mathrm{audio}} - \theta_{\mathrm{SFT}}) + \lambda_t(\theta_{\mathrm{text}} - \theta_{\mathrm{SFT}})$，其中 $\lambda_a = 0.6$，$\lambda_t = 0.9$。文本项仅覆盖语言模型的权重。
+
+\subsection{评测}
+\label{subsec:audio_eval}
+
+表~\ref{tab:audio} 将 \lfmaudio{} 与 LFM2.5-Audio-1.5B~\citep{liquid2026lfm25} 及其他音频语言模型进行比较：Gemma 4 E2B 与 E4B~\citep{gemma2026gemma4}、Qwen2.5-Omni-3B~\citep{xu2025qwen25omni}、NVIDIA Nemotron-Labs-Audex-2B~\citep{nvidia2026audex}、Voxtral Mini 3B~\citep{liu2025voxtral}、MiMo-Audio-7B-Instruct~\citep{xiaomi2025mimoaudio} 和 Kimi-Audio-7B-Instruct~\citep{kimiteam2025kimiaudio}。英文 ASR 是 Open ASR Leaderboard~\citep{open-asr-leaderboard} 上八个英文测试集的平均词错误率（WER）：LibriSpeech test-clean 与 test-other、AMI、SPGISpeech、GigaSpeech、Earnings22、VoxPopuli，以及 Monsoon English India~\citep{voicearena2026monsoon}。多语言 ASR 是 FLEURS~\citep{conneau2023fleurs} 上英文、西班牙文、葡萄牙文、德文、法文、意大利文、中文、日文与韩文的平均错误率，其中中文、日文与韩文使用字符错误率。TTS 质量是 Seed-TTS-eval English~\citep{anastassiou2024seedtts} 上的 UTMOSv2 得分，并同时报告合成语音的 WER。VoiceBench~\citep{chen2024voicebench} 使用音频输入与文本输出；工具调用是带口语请求的内部评测；音频理解使用 MMAU-Pro~\citep{kumar2026mmaupro}、MMAU v05.15.25~\citep{sakshi2025mmau}、MMAR~\citep{ma2025mmar} 与 MMSU~\citep{wang2026mmsu} 衡量。
+
+\input{zh/floats/tab_audio}
+
+\lfmaudio{} 在比较中具有最低的多语言 ASR 错误率（6.03）和最佳的 TTS 质量（UTMOSv2 3.83、TTS WER 1.41）。与 LFM2.5-Audio-1.5B 相比，它在 VoiceBench 上提升 18.0 分，在 MMAR 上提升 24.8 分，TTS 质量的 UTMOSv2 提升 0.61 分，并新增了工具调用与 18 种语言的支持。其英文 WER 略高于其前代（6.23 对 6.13）。NVIDIA Audex 2B、Voxtral Mini 3B 与 Kimi-Audio-7B 的英文 WER 更低。更大的 MiMo-Audio-7B 与 Kimi-Audio-7B 模型（8B 与 10B 参数）在 VoiceBench 上得分更高，四个模型在 MMAR 上得分更高（Qwen2.5-Omni-3B、NVIDIA Audex 2B、MiMo-Audio-7B 与 Kimi-Audio-7B），Gemma 4 E4B 的口语工具调用表现更好。
+
+\paragraph{端侧推理。}表~\ref{tab:edge_audio} 使用 \texttt{llama.cpp} 比较端侧吞吐量与内存。每个请求包含 29.9\,s 的 16\,kHz 单声道音频与 1,024 个文本词元，并生成 256 个词元。预填充吞吐量为提示词元数除以首词元延迟（\lfmaudio{} 的提示词元数为 1,418，其中音频词元为 374）。所有模型都使用 Q4\_0 语言模型文件与 F16 投影器。在 AMD 与 Apple 设备上，所有层都在 GPU 上运行，使用 8 个线程与 flash attention；在 Galaxy S26 Ultra 上，模型在 CPU 上运行，使用 4 个线程且不使用 flash attention。\lfmaudio{} 运行于 Liquid AI 构建的 \texttt{llama.cpp} 版本 \texttt{lfm3-90014ec} 上，该版本制作于 LFM3 支持在 release b11960 中合并到上游之前；Gemma 4 E4B 使用 release b11744；Qwen2.5-Omni-3B、Voxtral Mini 3B 与 MiniCPM-o 4.5 使用 Liquid AI 构建版本 \texttt{asr-211d8d1}。峰值内存是 AMD 设备上主机与 GPU 峰值之和，如表~\ref{tab:edge_text} 所示；其余两台设备使用进程占用。\lfmaudio{} 在三台设备上均具有最高的预填充与解码吞吐量以及最低的峰值内存。差距在手机上最大，其预填充速度快 $3.8\times$，解码速度快 $2.2\times$，均高于最佳基线。
+
+\input{zh/floats/tab_edge_audio}

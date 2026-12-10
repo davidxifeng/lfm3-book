@@ -1,0 +1,147 @@
+\section{视觉语言模型：LFM3-VL-2B}
+\label{sec:vision}
+
+\lfmvl{} 将 LFM3 语言主干网络与预训练的 Liquid 视觉编码器相结合（第~\ref{subsec:venc}~节）。其参数量为 1.92B，其中语言模型占 1.73B，视觉编码器占 164M，投影器占 25M；其 128K 词元上下文窗口同时涵盖视觉输入、文本输入与生成词元。早期的 LFM 视觉模型 LFM2-VL 与 LFM2.5-VL 使用 SigLIP2 编码器~\citep{tschannen2025siglip}。\lfmvl{} 采用了新的编码器，是首个能接收视频输入的 LFM 视觉模型，并且在给出答案前会逐步进行推理。在八个具身推理基准测试上，其平均得分为 64.4，而 LFM2.5-VL-3B 为 48.0（表~\ref{tab:vl}）。
+
+
+\subsection{输入处理}
+\label{subsec:vl_inputs}
+
+图像保持其纵横比，并以可变分辨率处理~\citep{dehghani2023patch, wang2024qwen2}。默认处理器对每幅图像进行缩放，使其两边均为 32 像素的倍数，且像素总数介于 65,536 与 16,777,216 之间。由于编码器使用 $16\times16$ 的图像块，且投影器将每个 $2\times2$ 区块合并为一个语言模型词元，上述限制对应于每幅图像 64--16,384 个视觉词元。在对话模板中，每个视觉片段由 \texttt{<|vision\_start|>} 与 \texttt{<|vision\_end|>} 包裹，片段内以 \texttt{<|image|>} 或 \texttt{<|video|>} 占位符标明模态。处理器将该占位符展开为与视觉词元网格相匹配的形式，因此这些标记在上述计数之外仅增加少数几个词元。
+
+
+视频沿用同一流水线，并额外引入时间维度。帧以每秒 2 帧的速率采样，最少采样 4 帧；处理器先将连续采样帧两两分组进行时间分块，再进行相同的空间合并。语言模型输入中以时间戳文本标示每一对帧。全部采样帧的默认像素预算为 25,165,824，对应至多 12,288 个视觉词元（不含时间戳与边界标记）。推理时，所发布的检查点最多接受 768 个采样帧；用户可降低帧率或帧数上限，以缩短输入并加快推理，代价是时间覆盖范围减小。
+
+
+\subsection{训练概览}
+\label{subsec:vl_training}
+
+训练从 \base{} 与单独预训练的 Liquid 视觉编码器出发（第~\ref{subsec:venc}~节），二者由一个随机初始化的投影器连接。第一阶段仅训练投影器。随后，视觉中期训练、视觉 SFT 与视觉 RL 训练全部参数，最后的多领域同策略蒸馏（MOPD）阶段则融合视觉 RL 教师模型与第~\ref{subsec:mixed_rl}~节所述的混合强化学习文本教师模型。
+
+
+表~\ref{tab:vl_training} 列出了 RL 之前的三个阶段。三者均使用 Muon 优化器~\citep{jordan2024muon}，损失为助手轮次中推理内容与答案的下一词元预测损失。
+
+
+\begin{table}[htbp]
+\centering
+\small
+
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}llllll@{}}
+\toprule
+阶段 & 可训练参数 & 词元数 & 峰值学习率 & 调度 &  序列上限 \\
+\midrule
+投影器预热 & 投影器 & 15B & $10^{-4}$ & 常量；250 步预热  & 64K \\
+视觉中期训练 & 全部 & 530B & $5\times10^{-5}$ & WSD；最后 20\% 衰减 & 64K \\
+视觉 SFT & 全部 & 280B & $5\times10^{-5}$ & 余弦衰减 &  64K \\
+\bottomrule
+\end{tabular}
+}
+\caption{\textbf{视觉 RL 之前的训练。}词元数包含文本词元与视觉词元。}
+\label{tab:vl_training}
+\end{table}
+
+\subsection{投影器预热与视觉中期训练}
+\label{subsec:vl_midtrain}
+
+
+\paragraph{数据。}
+投影器预热与中期训练共用同一份数据混合，取自 486 个图像与视频来源。这些来源涵盖图像描述与通用视觉问答、文档与 OCR、图表、数学与科学、目标定位、GUI 理解、空间与具身推理、视频以及多语言任务（表~\ref{tab:vl_midtrain_domains} 与附录~\ref{app:details} 给出了来源层面的细分）。经筛选、去重，并针对全部评测集去污染后，该混合数据包含约 200B 个文本与视觉词元。
+
+
+\paragraph{投影器预热。}
+预热期间视觉编码器与语言模型保持冻结，仅更新投影器，梯度经由语言模型回传至投影器。权重衰减为 0.1，视频的采样帧数上限为 384。
+
+
+\paragraph{中期训练。}
+中期训练随后解冻语言模型与视觉编码器，与投影器联合训练，沿用相同的图像与视频预算以及 384 帧上限。为保留文本能力，每采样九个多模态样本，便从完整的 SFT 混合数据中采样一个纯文本样本（第~\ref{subsec:sft}~节）。动量为 0.95，权重衰减为 0.1，学习率在训练最后 20\% 期间衰减至峰值学习率的十分之一。
+
+
+\subsection{监督微调}
+\label{subsec:vl_sft}
+
+视觉 SFT 从最终的中期训练检查点继续，训练全部参数，规模约为 280B 个词元。其数据由两组构成。第一组是第~\ref{subsec:sft}~节所述的高质量纯文本混合数据，涵盖指令遵循、工具调用与智能体轨迹。第二组是精心构建的多模态混合数据，涵盖指令遵循、推理、定位、感知、GUI 理解以及图像与视频问答（附录~\ref{app:details} 中的表~\ref{tab:vl_sft_domains}），其中每个保留样本都至少包含一个助手推理轮次。采样权重设定为使训练对每组数据进行两遍遍历。
+
+学习率衰减至 $5\times10^{-6}$，动量、权重衰减以及图像与视频预算均与中期训练保持一致。SFT 以第~\ref{par:repetition_removal}~节所述的重复去除步骤收尾，并扩展至图像与视频输入~\citep{liquid2026antidoom}。
+
+
+\subsection{视觉强化学习}
+\label{subsec:vl_rl}
+
+视觉 RL 从 SFT 模型出发，使用 GSPO 对其进行优化~\citep{zheng2025gspo}。训练提示涵盖七个领域，包括文档、图表、数学推理、定位、空间谜题与 GUI 操作（附录~\ref{app:details} 中的表~\ref{tab:vl_rl_data} 给出了各领域占比）。
+
+
+\paragraph{数据与奖励质量。}
+训练前，我们使用现成的语言模型对提示进行正确性筛选，并修订与预期任务不匹配的奖励函数。所得奖励包括答案匹配、数值比较、文本等价性、OCR 相似度、边界框检查，以及由 LLM 裁判模型（Qwen3.6-35B-A3B）给出的评判。
+
+
+\paragraph{目标与训练设置。}
+GSPO 对长度归一化的序列级似然比进行裁剪与优化，此处下裁剪界与上裁剪界分别为 0.0003 与 0.0004。我们不添加 KL 惩罚、回复长度奖励或过长回复惩罚。每个步骤为 252 个提示各采样八个回复，共得到 2,016 次 rollout，并以 PPO 小批量大小 252 与 Muon 学习率 $4\times10^{-6}$ 执行一个优化轮次，且不进行学习率预热。提示限制为 4,096 个词元（含视觉词元），更长的提示被过滤。回复限制为 8,192 个词元。我们选取第 950 步的检查点同时作为视觉教师模型与 MOPD 的初始化模型。附录~\ref{app:details} 中的表~\ref{tab:vl_rl_settings} 列出了全部设置。
+
+
+\subsection{多领域同策略蒸馏}
+\label{subsec:vl_mopd}
+
+最后阶段采用 MOPD（第~\ref{subsec:mopd}~节），使用两个教师模型：\lfmtext{} 流水线中的混合强化学习文本模型（第~\ref{subsec:mixed_rl}~节）与第 950 步的视觉 RL 检查点（第~\ref{subsec:vl_rl}~节）。视觉 RL 检查点同时作为学生模型的初始化，从而保留其视觉技能。训练共 50 步，每步使用 192 个提示，文本与视觉各占一半，分别取自 SFT 数据与 RL 数据。输入上限为 8K 个词元，输出上限为 32K 个词元。
+
+与视觉 RL 检查点相比，MOPD 使指令遵循能力提升了 5.9 分，其他领域基本保持不变。
+
+
+\subsection{评测}
+\label{subsec:vl_eval}
+
+\paragraph{设置。}我们在 62 个基准测试上进行评测，这些基准划分为十个类别。开放权重基线模型为 LFM2.5-VL-3B~\citep{liquid2026lfm25}、MiniCPM-V 4.7 1B~\citep{openbmb2026minicpmv47}、Qwen3.5-2B 与 Qwen3.5-4B~\citep{qwen2026qwen35}、InternVL3.5-4B~\citep{wang2025internvl3}，以及 Gemma 4 E2B 与 Gemma 4 12B~\citep{gemma2026gemma4}。我们还与两个专有模型 GPT-5.6 Luna 与 Gemini 3.5 Flash Lite 进行比较，其结果通过各自的 API 获得。
+
+全部开放权重模型均使用 vLLM 0.27.1 提供服务，采用各模型推荐的生成参数。对于 \lfmvl{}，这些参数为温度 0.1、top-$p$ 1.0、top-$k$ 50、min-$p$ 0.0 以及重复惩罚 1.1。所有模型均以推理模式运行，但不支持该模式的 LFM2.5-VL-3B 以及 \lfmvl{} 的无思考配置除外。对于 InternVL3.5-4B，我们报告其在每个基准测试上推理模式与非推理模式中的较高得分。GPT-5.6 Luna 与 Gemini 3.5 Flash Lite 使用其默认推理强度，其中 Luna 为 medium，Gemini 为 minimal。不原生支持视频的模型，接收以 2 fps 采样、至多 384 帧、并转换为图像的帧。需要 LLM 裁判的基准测试使用 GPT-6 Luna。
+
+
+\paragraph{结果。}表~\ref{tab:vl} 按类别汇总了结果。全部得分均采用 0--100 的量表。类别得分是其各基准测试得分的无权重平均，总体平均值则是全部 62 个基准测试的无权重平均。各单项基准测试结果见附录~\ref{app:vl}，参考文献见附录~\ref{app:benchrefs}。\lfmvl{} 的平均得分为 71.4，比同等规模中最强模型 Qwen3.5-2B（64.0）高 7.4 分，比 LFM2.5-VL-3B 高 13.8 分。其与 Gemma 4 12B（71.7）的差距在 0.3 分以内，高于 Gemini 3.5 Flash Lite（70.0），并比 GPT-5.6 Luna 与 Qwen3.5-4B（均为 73.4）低 2.0 分。
+
+在全部十一种配置中，\lfmvl{} 在三个类别中排名第一：视觉定位（77.3）、具身推理（64.4）与 GUI 理解（83.1）。其定位优势在要求精确定位的基准测试上最为明显，在 RefCOCO-avg、RefCOCO-M 与 Point-Bench 上取得了最佳得分。在高分辨率 GUI 定位方面，它比 GPT-5.6 Luna 低 1.9 分（ScreenSpot-Pro，55.5 对 57.4）~\citep{li2025screenspotpro}。它还在包括 SAT 与 MindCube 在内的多个空间基准测试上领先，而在 VSI-Bench~\citep{yang2025thinking} 上，只有其自身的无思考配置得分高于它。与最强基线之间差距最大的领域是视频（61.2 对 GPT-5.6 Luna 的 72.8）与智能体工具使用（42.5 对 Gemini 3.5 Flash Lite 的 62.4）。
+
+\input{zh/floats/tab_vl}
+
+\paragraph{不同训练阶段的得分。}
+附录~\ref{app:vl_stages} 中的表~\ref{tab:vl_stages} 报告了三个时点上全部基准测试的结果：最终的中期训练检查点、SFT 模型，以及经过视觉 RL 与 MOPD 后的最终模型，每种情况均包含开启思考与关闭思考两种配置。开启思考时，62 个基准测试的平均得分从中期训练后的 60.1 提升至 SFT 后的 67.6，最终模型为 71.4。关闭思考时，其仅从 60.1 提升至 60.9 与 62.1，因此后训练的大部分收益来自推理。
+
+
+开启思考时，数学与逻辑推理的提升最大，类别平均得分从 42.2 在 SFT 后升至 56.9，在 RL 与 MOPD 后升至 68.8。在该类别中，MATH-Vision 从 18.3 升至 34.1 再升至 51.6，We-Math 从 33.0 升至 53.6 再升至 68.6。文档、OCR 与图表理解遵循相同模式，只是幅度较小，从 74.4 提升至 80.1 再升至 83.9，其中 CharXiv 推理从 48.3 升至 60.5 再升至 70.2。视觉指令遵循同样受益，MM-IFEval 从 51.2 升至 58.4 再升至 72.8。
+
+
+相比之下，感知与定位在中期训练后已经较强，提升幅度较小。开启思考时，定位从 71.6 提升至 75.5 再升至 77.3，GUI 理解从 76.2 提升至 81.0 再升至 83.1。一些基准测试出现下降。Where2Place 从中期训练后的 49.9 降至最终思考模型的 44.9，无思考的中期训练检查点在多个具身任务上超过最终模型。
+
+
+\paragraph{推理的影响。}禁用思考轨迹会使最终模型的平均得分降低 9.3 分，但这一影响在各类别之间差异很大。思考在数学与逻辑推理上帮助最大（$+27.8$ 分，其中 We-Math 从 20.1 升至 68.6），在文档、OCR 与图表理解上同样帮助显著（$+12.3$ 分，其中 CharXiv 推理从 44.5 升至 70.2）。思考在 GUI 理解（$+1.6$）与视觉定位（$+4.7$）上的帮助最小，而在 VSI-Bench 与 ScreenSpot-v2 Desktop 上，无思考配置得分甚至略高。即使不进行思考，\lfmvl{} 的平均得分仍为 62.1，高于同样不进行推理作答的 LFM2.5-VL-3B（57.6）。
+
+
+\paragraph{端侧推理。}表~\ref{tab:edge_vl} 报告了采用 Q4\_0 语言模型（所发布的 QAD 文件 \texttt{LFM3-VL-2B-QAD-Q4\_0.gguf}，第~\ref{sec:deployment}~节）与 F16 视觉投影器的 \texttt{llama.cpp} 测量结果，所用 \texttt{llama.cpp} 构建与表~\ref{tab:edge_text} 相同。每个请求包含一幅 $512\times512$ 图像与 1,024 个文本词元，并生成 256 个词元。在全部三种设备上，\lfmvl{} 均具有最高的预填充吞吐量与最低的峰值内存。解码速度最快的是对比中参数量最小的 MiniCPM-V 4.7 1B（1.6B 参数），\lfmvl{} 在每种设备上均排名第二。
+
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+ & \multicolumn{3}{c}{\textbf{AMD Ryzen AI Max+ 395}} & \multicolumn{3}{c}{\textbf{Apple M5 Max}} & \multicolumn{3}{c}{\textbf{Samsung Galaxy S26 Ultra}} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10}
+\textbf{模型} & 预填充 & 解码 & 内存 & 预填充 & 解码 & 内存 & 预填充 & 解码 & 内存 \\
+\midrule
+\textbf{LFM3-VL-2B} & \textbf{4,899} & 160.9 & \textbf{2.49} & \textbf{8,885} & 286.7 & \textbf{2.25} & \textbf{169} & 46.7 & \textbf{1.94} \\
+LFM2.5-VL-3B & 3,000 & 116.2 & 3.45 & 5,466 & 233.0 & 3.22 & 82 & 27.2 & 3.00 \\
+MiniCPM-V 4.7 1B & 3,797 & \textbf{253.5} & 2.65 & 7,005 & \textbf{341.1} & 2.51 & 92 & \textbf{60.5} & 2.09 \\
+Qwen3.5-2B & 3,898 & 134.0 & 3.33 & 7,542 & 236.7 & 3.15 & 110 & 37.0 & 2.64 \\
+Gemma 4 E2B & 2,534 & 104.9 & 6.87 & 5,457 & 171.0 & 4.94 & 84 & 27.4 & 4.63 \\
+\midrule
+\textit{相对最佳基线的比值} & 1.26$\times$ & 0.63$\times$ & 1.06$\times$ & 1.18$\times$ & 0.84$\times$ & 1.12$\times$ & 1.54$\times$ & 0.77$\times$ & 1.08$\times$ \\
+\bottomrule
+\end{tabular}}
+\caption{\textbf{\lfmvl{} 的端侧推理结果}，使用 \texttt{llama.cpp}，语言模型为 Q4\_0，视觉投影器为 F16。每个请求包含一幅 $512\times512$ 图像与 1,024 个文本词元，并生成 256 个词元。预填充与解码速度以词元/秒计，峰值内存以 GB 计。每列最佳结果加粗。最后一行的定义同表~\ref{tab:edge_text}，数值低于 1 表示某个基线模型更优。}
+\label{tab:edge_vl}
+\end{table}
+
+\paragraph{GPU 服务。}我们在数据中心 GPU 上同时测量吞吐量与延迟。对于吞吐量，我们在一台运行 BF16 下 SGLang 的 NVIDIA B300 上进行测量，请求形状与端侧测量相同（一幅 $512\times512$ 图像、1,024 个文本词元，以及至多 256 个生成词元），每个数据点运行三次。从 64 个并发请求开始，\lfmvl{} 的吞吐量即为全部模型中最高。在 1,024 个并发请求时，其输出吞吐量达到 12,710 词元/秒，相比之下 Qwen3.5-2B 为 11,720，MiniCPM-V 4.7 1B 为 8,020，Gemma 4 E2B 为 6,996，LFM2.5-VL-3B 为 6,367（图~\ref{fig:gpu_vl}a）。对于延迟，我们在一台 B200 上使用第~\ref{subsec:inference}~节所述的设置，让随机流量通过服务，LFM 模型同样通过 RIPL~\citep{liquid2026lowlatency} 提供服务，基线模型则通过 vLLM 提供服务。在该流量条件下，\lfmvl{} 在每个实测速率下均具有最低的 p95 延迟（图~\ref{fig:gpu_vl}b--c）。对于长请求，它是唯一能持续达到 100 请求/秒的模型，其 p95 延迟为 1.16\,s。
+
+
+\input{zh/floats/fig_gpu_vl}

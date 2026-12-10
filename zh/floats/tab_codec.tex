@@ -1,0 +1,24 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{l l}
+\toprule
+\textbf{属性} & \textbf{取值} \\
+\midrule
+参数量 & $\approx$74M \\
+采样率 & 24\,kHz \\
+分析／合成 & STFT／iSTFT，窗口 1280，步长 320（75\,Hz），641 个频带 \\
+编解码器帧 & 6 个 STFT 帧＝1920 个采样点＝80\,ms（12.5\,Hz） \\
+编码器／解码器 & 各含 8 个 LFM3 模块（5 个卷积块、3 个注意力块），宽度 512 \\
+编码器 & 因果式 \\
+解码器输入上采样 & $6\times$ 最近邻重复，12.5\,Hz $\rightarrow$ 75\,Hz \\
+ & 每个潜变量嵌入在进入 LFM3 块之前都会重复覆盖 6 帧 \\
+解码器注意力窗口 & 30 个 STFT 帧（400\,ms），因果式 \\
+量化器 & 分组 FSQ，12 组 $\times$ 4 维，层级 $(8,7,6,6)$ \\
+码本数量 $\times$ 码字数 & $12 \times 2{,}016$ \\
+比特率 & $\approx 1.65$\,kbps \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{LiquidCodec 配置。}}
+\label{tab:codec}
+\end{table}

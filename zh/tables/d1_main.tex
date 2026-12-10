@@ -1,0 +1,19 @@
+\begin{tabular}{lcccc}
+\toprule
+\textbf{基准测试} & \makecell{\textbf{d1}\\\textbf{2B}} & \makecell{\textbf{d1-Omni}\\\textbf{2B}} & \makecell{d1-omni\\600M} & \makecell{d1\\3B} \\
+参数量 & 1.92B & 2.17B & 0.6B & 3B \\
+\midrule
+\multicolumn{5}{l}{\textit{决策基准测试}} \\
+Decision Index, public suite (v0.3) & \textbf{51.1} & \underline{49.0} & 18.3 & \underline{49.0} \\
+DecisionBench (Hanno Labs) v1 & \textbf{77.1} & \underline{76.4} & 58.7 & 73.1 \\
+Decision Bench (decisionbench.ai) v4 & \textbf{85.2} & \underline{84.7} & 57.9 & 83.6 \\
+Fast Decisions & \underline{58.8} & 56.8 & -- & \textbf{59.3} \\
+JevBench v1.4.1 & \textbf{77.9} & 75.3 & 58.0 & \underline{76.2} \\
+ImajevBench v2.0-lite & \textbf{75.5} & \underline{72.3} & 21.7 & 64.0 \\
+WorkflowEvals & \textbf{81.6} & \underline{77.1} & 48.8 & 74.4 \\
+Typed Decisions & 61.3 & \underline{63.1} & 57.5 & \textbf{65.0} \\
+内部评测集（$>$100 个基准测试） & \textbf{63.2} & \underline{61.8} & -- & 58.8 \\
+\midrule
+\textbf{平均}（公开集，全部四个模型） & \textbf{70.2} & \underline{67.7} & 42.8 & 65.4 \\
+\bottomrule
+\end{tabular}
