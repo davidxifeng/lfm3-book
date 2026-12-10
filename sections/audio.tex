@@ -1,0 +1,94 @@
+\section{Audio Model: LFM3-Audio-2B}
+\label{sec:audio}
+
+\lfmaudio{} takes text or audio as input and responds with text, speech, or interleaved text and speech. It supports speech recognition (ASR, including live transcription), speech synthesis (TTS), speech translation, voice chat, spoken tool calling, and general audio understanding over speech, sounds, and events. Recognition, synthesis, and translation cover 18 languages (19 locales, counting British and American English separately). It uses the in-house causal audio encoder (Section~\ref{subsec:aenc}) and generates speech with the parallel depth decoder (Section~\ref{subsec:depth}) and LiquidCodec (Section~\ref{subsec:speechgen}). Figure~\ref{fig:audio_arch} shows the full model. It has 2B parameters and a 32K-token context.
+
+\input{floats/fig_audio_arch}
+
+\paragraph{Generation modes.} The backbone switches output modality with special tokens. In text mode it produces text and tool calls. In speech mode it produces codec frames until it emits an end-of-audio frame. In interleaved mode it alternates blocks of 6 text tokens and 12 speech frames (0.96\,s of audio) until the text is finished, and then generates the rest of the speech. For text-only answers the model can reason in a thinking block before it answers.
+
+The generation modes are driven by a state machine. Generation always starts and ends in text mode, and special tokens switch between text and other modes.
+A single turn can therefore mix output modalities. In tool calling, for example, the model writes the call as text, describes in speech what it is doing, and returns to text for additional metadata. A mode can be enabled by forcing its special token and disabled by masking it.
+
+Live transcription gets its own special generation mode. The model alternates between listening for 12 frames (0.96\,s) and generating text until a special token switches back to listening. On most devices, prefilling the 12 frames and generating their text takes less than 0.96\,s, so the model keeps up with live audio and transcribes as the user speaks.
+
+\subsection{Training}
+\label{subsec:audio_training}
+
+\lfmaudio{} starts from \base{} and is trained in five stages: audio adaptation, audio mid-training, SFT, RL in two parallel branches, and merging. Two adaptation phases join \base{} with the pre-trained audio encoder and a randomly initialized parallel depth decoder. The first trains only the audio projector on multilingual ASR data, and the second only the depth decoder on TTS data. Audio mid-training and SFT then train all weights. RL runs two branches in parallel from the SFT checkpoint. Audio RL is followed by agentic RL for spoken tool calling, and text RL trains the language model on text alone with the mixed RL of Section~\ref{subsec:mixed_rl}, adding the tasks of the tool-use teacher (Section~\ref{subsec:mopd}). Finally, the two RL checkpoints are merged with task arithmetic~\citep{ilharco2023editing}.
+
+\paragraph{Audio mid-training and SFT.}
+Audio mid-training starts from the \base{} text backbone, together with the pre-trained audio encoder and a warmed-up depth decoder and audio projector. SFT is initialized from the final
+mid-training checkpoint.
+Both stages use AdamW with weight decay 0.1. The peak learning rates are $5\times10^{-5}$ for mid-training and
+$5\times10^{-6}$ for SFT, with a short linear warmup followed by cosine decay.
+Samples are packed into 32K-token contexts.
+The training loss is a weighted sum of the text loss (weight 0.6) and the depth-decoder audio
+loss (weight 0.4).
+The model is also prepared for 4-bit deployment with quantization-aware training (QAT) for the Q4\_0 layout of \texttt{llama.cpp}.
+
+Table~\ref{tab:audio_mt_sft_data} in Appendix~\ref{app:details} summarizes the data mixtures used in both stages.
+Audio mid-training focuses on volume and variety.
+The audio data, about 1.1M hours from open-source and proprietary sources, spans many languages, tasks, recording lengths, and acoustic conditions.
+Speech recognition makes up the largest share (38\%), split about evenly between English and other languages, followed by speech-to-speech chat (20\%), speech synthesis (8\%), tool calling, audio understanding, and speech translation.
+We also mix in a large amount of text-only data from text mid-training (20\% of positions) to
+preserve the text capabilities of the backbone.
+Most audio sources are seen between two and six times, and the largest corpora (multilingual ASR,
+speech translation) closer to once.
+
+During SFT, the focus shifts to higher-quality, lower-volume data.
+Several large mid-training sources are either dropped completely, or kept only as small replay
+sets.
+These are complemented with new, targeted data: hard multilingual ASR, streaming ASR, translation, and speech-in, text-out reasoning.
+Most of the budget goes to interactive use cases. Tool calling grows from 5\% to 34\%,
+split evenly between spoken and text-only tool calling. Speech-to-speech chat grows
+to 25\% and now includes safety and clarification dialogues. Audio understanding about doubles, to 10\%.
+Multilingual speech synthesis is restricted to our in-house high-quality voices.
+
+\paragraph{Audio RL.} An audio GRPO stage trains the SFT checkpoint on speech generation, recognition, translation, spoken dialogue, audio understanding and spoken tool calling with the objective of Equation~\ref{eq:rl_objective}. Because the depth decoder reveals the codebooks of each audio frame over $K$ parallel passes, the per-token ratio $\rho_{i,t}$ is replaced by one ratio per response, $\rho_i = \exp\big((\log \pi_\theta(y_i \mid x) - \log \pi_{\mathrm{old}}(y_i \mid x)) / L_i\big)$, where the log-likelihood covers the text tokens and, for each frame, the codebooks revealed in each pass given those already revealed,
+\begin{equation}
+\label{eq:audio_traj}
+\log \pi_\theta(y_i \mid x) = \sum_{t \in \mathcal{T}_i} \log \pi_\theta(y_{i,t} \mid x, y_{i,<t}) + \sum_{f \in \mathcal{F}_i} \sum_{k=1}^{K} \sum_{c \in R_{i,f,k}} \log \pi_\theta\big(a_{i,f,c} \mid x, y_{i,<f}, a_{i,f,R_{i,f,<k}}\big),
+\end{equation}
+with $\mathcal{T}_i$ the text tokens, $\mathcal{F}_i$ the audio frames, and $R_{i,f,k}$ the codebooks of frame $f$ revealed in pass $k$. The length $L_i = |\mathcal{T}_i| + Q\,|\mathcal{F}_i|$ counts every text token and every code as one action, where $Q = 12$ is the number of codebooks. Advantages are divided by the group's standard deviation, each response is averaged over its own actions before responses are averaged, there is no KL penalty, overlong penalty or length bonus, and each batch gets one update. 
+
+Any speech in a response is scored on its Whisper~\citep{radford2023robust} transcript. ASR is rewarded by its error rate against the reference transcript. Verifiers check multiple-choice, tool-call, and math answers. Other answers are scored by an LLM judge that compares the responses in each group pairwise, combined with overlap against the reference for translation, audio QA, and captions. When these answers are spoken, the score is also weighted by the quality of the speech and its fidelity to the model's own text. For multi-turn conversations such as spoken tool calling, we supervise a random assistant turn. TTS is rewarded mainly by how closely the transcript follows the script, measured by its error rate and the likelihood Whisper assigns to the script, with a smaller weight on speech quality. Quality combines a predicted MOS and a speaker-similarity term. For scripted speech, it also includes a pairwise preference model fine-tuned from an audio mid-training checkpoint on more than 50,000 human naturalness judgments. Finally, as in DAPO's dynamic sampling~\citep{yu2025dapo}, groups whose rewards are all nearly equal carry no learning signal and are replaced by new prompts.
+
+\paragraph{Audio agentic RL.}
+Following multi-domain audio RL, we further train spoken tool calling in the General Agent environment, implemented with Prime Intellect's verifiers library~\citep{primeintellect2026generalagent} using the objective in Equation~\ref{eq:rl_objective}, with group-standardized advantages
+and a length-normalized sequence-level likelihood ratio. Each sample
+is an interaction trajectory, with the text--audio log-likelihood in
+Equation~\eqref{eq:audio_traj} accumulated over model-generated actions
+across assistant turns, conditioned on intervening tool feedback.
+Tool outputs are excluded from the likelihood. We sample eight
+trajectories per task and train for three epochs over 2,635 tasks,
+with an eight-turn limit. Let $v_i \in [0,1]$ denote the environment's task score. We define
+clean completion as natural termination with nonempty spoken text
+and audio frames in the final response. The trajectory reward is
+\begin{equation}
+    r_i =
+    \begin{cases}
+        0, & \text{if the trajectory is truncated}, \\
+        v_i, & \text{if it terminates cleanly}, \\
+        \frac{1}{2}v_i, & \text{otherwise}.
+    \end{cases}
+    \label{eq:audio_agentic_reward}
+\end{equation}
+Full task credit therefore requires clean completion, while truncated
+trajectories receive zero reward even if the required environment
+state has been reached.
+
+\paragraph{Merging.} The audio and text RL checkpoints are merged on the SFT checkpoint they both start from. We compare several merging algorithms and weightings on our audio and text benchmarks and use task arithmetic, $\theta = \theta_{\mathrm{SFT}} + \lambda_a(\theta_{\mathrm{audio}} - \theta_{\mathrm{SFT}}) + \lambda_t(\theta_{\mathrm{text}} - \theta_{\mathrm{SFT}})$, with $\lambda_a = 0.6$ and $\lambda_t = 0.9$. The text term covers only the weights of the language model.
+
+\subsection{Evaluation}
+\label{subsec:audio_eval}
+
+Table~\ref{tab:audio} compares \lfmaudio{} with LFM2.5-Audio-1.5B~\citep{liquid2026lfm25} and other audio language models: Gemma 4 E2B and E4B~\citep{gemma2026gemma4}, Qwen2.5-Omni-3B~\citep{xu2025qwen25omni}, NVIDIA Nemotron-Labs-Audex-2B~\citep{nvidia2026audex}, Voxtral Mini 3B~\citep{liu2025voxtral}, MiMo-Audio-7B-Instruct~\citep{xiaomi2025mimoaudio}, and Kimi-Audio-7B-Instruct~\citep{kimiteam2025kimiaudio}. English ASR is the average word error rate (WER) over eight English test sets from the Open ASR Leaderboard~\citep{open-asr-leaderboard}: LibriSpeech test-clean and test-other, AMI, SPGISpeech, GigaSpeech, Earnings22, VoxPopuli, and Monsoon English India~\citep{voicearena2026monsoon}. Multilingual ASR is the mean error rate on FLEURS~\citep{conneau2023fleurs} over English, Spanish, Portuguese, German, French, Italian, Chinese, Japanese, and Korean, using character error rate for Chinese, Japanese, and Korean. TTS quality is the UTMOSv2 score on Seed-TTS-eval English~\citep{anastassiou2024seedtts}, reported together with the WER of the synthesized speech. VoiceBench~\citep{chen2024voicebench} uses audio input and text output, tool calling is an internal evaluation with spoken requests, and audio understanding is measured with MMAU-Pro~\citep{kumar2026mmaupro}, MMAU v05.15.25~\citep{sakshi2025mmau}, MMAR~\citep{ma2025mmar}, and MMSU~\citep{wang2026mmsu}.
+
+\input{floats/tab_audio}
+
+\lfmaudio{} has the lowest multilingual ASR error rate (6.03) and the best TTS quality (UTMOSv2 3.83 and TTS WER 1.41) in the comparison. Compared with LFM2.5-Audio-1.5B, it gains 18.0 points on VoiceBench, 24.8 points on MMAR, and 0.61 UTMOSv2 points on TTS quality, and it adds tool calling and support for 18 languages. Its English WER is slightly higher than its predecessor's (6.23 against 6.13). NVIDIA Audex 2B, Voxtral Mini 3B, and Kimi-Audio-7B have lower English WER. The larger MiMo-Audio-7B and Kimi-Audio-7B models (8B and 10B parameters) score higher on VoiceBench, four models score higher on MMAR (Qwen2.5-Omni-3B, NVIDIA Audex 2B, MiMo-Audio-7B, and Kimi-Audio-7B), and Gemma 4 E4B is better at spoken tool calling.
+
+\paragraph{Edge inference.} Table~\ref{tab:edge_audio} compares on-device throughput and memory with \texttt{llama.cpp}. Each request holds 29.9\,s of 16\,kHz mono audio and 1,024 text tokens, and 256 tokens are generated. Prefill throughput is the number of prompt tokens divided by the time to first token (1,418 prompt tokens for \lfmaudio{}, of which 374 are audio tokens). All models use a Q4\_0 language-model file and an F16 projector. On the AMD and Apple devices all layers run on the GPU with 8 threads and flash attention, and on the Galaxy S26 Ultra the models run on the CPU with 4 threads and without flash attention. \lfmaudio{} runs on the Liquid AI build \texttt{lfm3-90014ec} of \texttt{llama.cpp}, made before LFM3 support was merged upstream in release b11960, Gemma 4 E4B on release b11744, and Qwen2.5-Omni-3B, Voxtral Mini 3B, and MiniCPM-o 4.5 on the Liquid AI build \texttt{asr-211d8d1}. Peak memory is the sum of the host and GPU peaks on the AMD device, as in Table~\ref{tab:edge_text}, and the process footprint on the other two devices. \lfmaudio{} has the highest prefill and decode throughput and the lowest peak memory on all three devices. The gap is largest on the phone, where it prefills $3.8\times$ and decodes $2.2\times$ faster than the best baseline.
+
+\input{floats/tab_edge_audio}

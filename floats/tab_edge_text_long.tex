@@ -1,0 +1,8 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\resizebox{\linewidth}{!}{\input{tables/edge_text_long}}
+\caption{\textbf{Edge inference of \lfmtext{} at 128K context} with \texttt{llama.cpp} (Q4\_0 weights, 131,072-token prompt, batch size 1, 100 generated tokens, GPU offload), on the devices and builds of Table~\ref{tab:edge_text}. Prefill and decode in tokens/s, peak memory in GB. \textit{killed}: the app was killed (signal 9) during the run, so no value was recorded. The last row gives the advantage of \lfmtext{} over the best baseline, computed as in Table~\ref{tab:edge_text}.}
+\label{tab:edge_text_long}
+\end{table}

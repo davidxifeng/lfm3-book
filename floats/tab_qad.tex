@@ -1,0 +1,45 @@
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{l c c c c c c c}
+\toprule
+\textbf{\lfmtext{} file} & \textbf{Size} & \textbf{GPQA D.} & \textbf{IFBench} & \textbf{IFStruct} & \textbf{MATH-500} & \textbf{Avg.} & $\Delta$ \\
+\midrule
+BF16  & 3.47\,GB & 62.6 & 74.1 & 93.8 & 96.6 & 81.8 & -- \\
+Q8\_0 & 1.85\,GB & 62.9 & 73.1 & 93.9 & 95.6 & 81.4 & $-0.4$ \\
+Q5\_K\_M & 1.26\,GB & 61.0 & 73.5 & 93.6 & 95.3 & 80.9 & $-0.9$ \\
+Q4\_K\_M & 1.10\,GB & 60.6 & 71.7 & 90.4 & 94.2 & 79.2 & $-2.6$ \\
+Q4\_0, no QAD & -- & 61.6 & 69.0 & 87.2 & 93.8 & 77.9 & $-3.9$ \\
+\textbf{QAD-Q4\_0} & 1.05\,GB & 62.0 & 71.5 & 93.2 & 95.0 & 80.4 & $-1.4$ \\
+\bottomrule
+\end{tabular}
+
+\vspace{6pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{l c c c c c c c c c}
+\toprule
+\textbf{\lfmvl{} file} & \textbf{MMBench} & \textbf{MME} & \textbf{MMMU} & \textbf{MMStar} & \textbf{OCRBench} & \textbf{POPE} & \textbf{RealWorldQA} & \textbf{Avg.} & $\Delta$ \\
+\midrule
+BF16 (vLLM) & 86.7 & 87.1 & 56.0 & 74.5 & 85.4 & 88.7 & 78.7 & 79.6 & -- \\
+Q8\_0 & 86.8 & 87.5 & 54.1 & 75.1 & 84.4 & 88.7 & 78.4 & 79.3 & $-0.3$ \\
+Q4\_K\_M & 86.1 & 87.2 & 52.8 & 74.4 & 84.9 & 88.5 & 79.1 & 79.0 & $-0.6$ \\
+Q4\_0, no QAD & 85.7 & 87.0 & 52.0 & 73.9 & 83.4 & 88.5 & 78.3 & 78.4 & $-1.2$ \\
+\textbf{QAD-Q4\_0} & 86.5 & 87.0 & 54.9 & 74.9 & 84.6 & 88.4 & 79.3 & 79.4 & $-0.2$ \\
+\bottomrule
+\end{tabular}}
+
+\vspace{6pt}
+\begin{tabular}{l c c c c c}
+\toprule
+\textbf{\lfmaudio{} file} & \textbf{English} & \textbf{URGENT 2024} & \textbf{FLEURS} & \textbf{All 16} & $\Delta$ \\
+\midrule
+BF16 & 6.22 & 15.44 & 4.33 & 5.97 & -- \\
+Q8\_0 & 6.22 & 15.30 & 4.33 & 5.96 & $-0.01$ \\
+Q4\_K\_M & 6.31 & 15.32 & 4.44 & 6.05 & $+0.08$ \\
+Q4\_0 & 6.37 & 19.85 & 4.60 & 6.44 & $+0.47$ \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Accuracy of the quantized GGUF files}, measured on AMD MI325X GPUs. $\Delta$ is the change of the average. Top: \lfmtext{} with thinking on, temperature 0.6, top-$p$ 1.0, no top-$k$ cutoff, no repetition penalty, and a 32,768-token context. Middle: \lfmvl{} with the F16 vision projector, thinking on, temperature 0.1, top-$k$ 50, repetition penalty 1.1, and at most 16,384 output tokens. Bottom: \lfmaudio{} word error rate in \% (lower is better) on \texttt{llama.cpp} with greedy decoding. English is the mean over the eight English test sets of Table~\ref{tab:audio}, with URGENT 2024~\citep{zhang2024urgent} shown on its own, and FLEURS is the mean over seven languages. \emph{Q4\_0, no QAD} is not released. It shows the quality of plain post-training quantization to Q4\_0.}
+\label{tab:qad}
+\end{table}

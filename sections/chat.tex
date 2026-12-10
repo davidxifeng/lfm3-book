@@ -1,0 +1,67 @@
+\section{Chat Format, Reasoning, and Tools}
+\label{sec:chat}
+The post-trained LFM3 models share one chat interface. \lfmtext{}, \lfmvl{}, and \lfmaudio{} use the same ChatML-style template and the same XML tool-call format described below, and \lfmomni{} uses a ChatML-like variant of the template. They differ in reasoning. \lfmtext{} and \lfmvl{} reason by default, \lfmaudio{} reasons only when a text-only answer is prefilled with an open \texttt{<think>} block, and \lfmomni{} is a non-reasoning model whose answers open with an empty \texttt{<think></think>} block. The audio and omni-modal models also add special tokens that start speech or interleaved text-and-speech output, and they select tasks such as speech recognition or speech synthesis through fixed system prompts (Sections~\ref{sec:audio} and~\ref{sec:omni}). The rest of this section describes the format of \lfmtext{}, which \lfmvl{} shares. The assistant turn opens with a \texttt{<think>} block. Thinking can be turned off by prefilling an empty block, although the model follows this less consistently on reasoning-heavy tasks. By default, reasoning from turns before the latest user message is removed from the context. Tool calls use an XML format that is a superset of the \texttt{qwen3\_coder} format. For example, a call to a weather tool with one argument looks like this:
+\begin{center}
+\begin{tcolorbox}[width=0.5\linewidth, colback=black!4, colframe=black!20, boxrule=0.4pt, arc=2pt, left=8pt, right=8pt, top=4pt, bottom=4pt]
+\small
+\begin{verbatim}
+<tool_call>
+<function=get_weather>
+<parameter=city>
+Paris
+</parameter>
+</function>
+</tool_call>
+\end{verbatim}
+\end{tcolorbox}
+\end{center}
+
+The template also supports \emph{deferred tool loading}, in which deferred schemas are excluded from the system prompt. The user's agent harness provides a tool search function that returns references to relevant tools in the catalog. The template resolves these references and inserts the corresponding definitions into \texttt{<additional\_tools>} blocks in the tool response. Only the schemas of the tools the model asks for enter the context, so the size of the catalog does not grow the prompt or the KV cache.
+\begin{center}
+\begin{tcolorbox}[
+  width=0.55\linewidth,
+  colback=black!2,
+  colframe=black!18,
+  boxrule=0.3pt,
+  arc=1.5pt,
+  boxsep=0pt,
+  left=6pt,
+  right=6pt,
+  top=4pt,
+  bottom=4pt,
+  fontupper=\normalfont\scriptsize,
+  fontlower=\normalfont\scriptsize
+]
+
+{\normalfont\footnotesize\bfseries Tool search result}\par
+\vspace{2pt}
+\setlength{\topsep}{0pt}
+\setlength{\partopsep}{0pt}
+\begin{verbatim}
+[
+  {"type": "text", "text": "Found 3 matching tools:"},
+  {"type": "tool_reference", "name": "$TOOL_NAME_1"},
+  {"type": "tool_reference", "name": "$TOOL_NAME_2"},
+  {"type": "tool_reference", "name": "$TOOL_NAME_3"}
+]
+\end{verbatim}
+
+\tcblower
+
+{\normalfont\footnotesize\bfseries Expanded tool response}\par
+\vspace{2pt}
+\setlength{\topsep}{0pt}
+\setlength{\partopsep}{0pt}
+\begin{verbatim}
+<tool_response>
+Found 3 matching tools:
+<additional_tools>
+{"name": "$TOOL_NAME_1", "parameters": $PARAMETER_SCHEMA_1}
+{"name": "$TOOL_NAME_2", "parameters": $PARAMETER_SCHEMA_2}
+{"name": "$TOOL_NAME_3", "parameters": $PARAMETER_SCHEMA_3}
+</additional_tools>
+</tool_response>
+\end{verbatim}
+
+\end{tcolorbox}
+\end{center}

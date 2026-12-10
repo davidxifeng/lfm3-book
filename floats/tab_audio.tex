@@ -1,0 +1,65 @@
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccccccc}
+\toprule
+\textbf{Benchmark} & \makecell{LFM3-Audio\\2B} & \makecell{LFM2.5-Audio\\1.5B} & \makecell{Gemma 4\\E2B} & \makecell{Gemma 4\\E4B} & \makecell{Qwen2.5-Omni\\3B} & \makecell{NVIDIA\\Audex 2B} & \makecell{Voxtral\\Mini 3B} & \makecell{MiMo-Audio\\7B-Instruct} & \makecell{Kimi-Audio\\7B-Instruct} \\
+\midrule
+Total parameters & 2B & 1.5B & 5B & 8B & 6B & 3B & 5B & 8B & 10B \\
+\midrule
+\multicolumn{10}{l}{\textit{English ASR, WER $\downarrow$}} \\
+Average (8 test sets) & 6.23 & 6.13 & 8.26 & 7.82 & 6.30 & 5.99 & \underline{5.51} & 8.47 & \textbf{5.34} \\
+LibriSpeech Test Clean & 1.92 & 1.58 & 3.07 & 2.81 & 1.56 & \underline{1.26} & 1.47 & 2.70 & \textbf{1.05} \\
+LibriSpeech Test Other & 5.25 & 3.95 & 8.16 & 7.58 & 3.97 & \underline{3.38} & 3.64 & 5.62 & \textbf{2.11} \\
+AMI Cleaned & \textbf{12.14} & 13.54 & 16.30 & 16.18 & \underline{12.70} & 16.02 & 13.56 & 13.88 & 12.90 \\
+SPGISpeech & 3.16 & 2.43 & 5.12 & 4.81 & 2.80 & \textbf{1.82} & \underline{2.15} & 3.64 & 3.04 \\
+GigaSpeech Cleaned & \underline{8.23} & 8.98 & 10.13 & 9.96 & 9.96 & 8.32 & 8.69 & 14.24 & \textbf{8.07} \\
+Earnings22 Cleaned AA Chunked & 9.96 & 10.57 & 13.99 & 12.54 & 10.02 & 8.28 & \textbf{7.69} & 12.39 & \underline{7.94} \\
+VoxPopuli Cleaned AA & 4.03 & 2.91 & 3.83 & 3.47 & 3.45 & 4.29 & \underline{2.23} & 2.72 & \textbf{2.05} \\
+Monsoon English India & 5.18 & 5.12 & 5.49 & 5.22 & 5.93 & \textbf{4.52} & \underline{4.64} & 12.53 & 5.54 \\
+\midrule
+\multicolumn{10}{l}{\textit{Multilingual ASR: FLEURS, WER / CER (\%) $\downarrow$}} \\
+Average (9 languages) & \textbf{6.03} & -- & 8.09 & 6.55 & 7.57 & \underline{6.43} & 7.78 & -- & -- \\
+en-US & 4.29 & 4.95 & 7.12 & 6.04 & 5.24 & 4.29 & \textbf{3.89} & \underline{4.27} & 4.89 \\
+es-419 & \textbf{3.29} & -- & 4.31 & 3.73 & 5.88 & 4.67 & \underline{3.50} & -- & -- \\
+pt-BR & \underline{4.69} & -- & 5.64 & 5.07 & 9.59 & 5.63 & \textbf{3.87} & -- & -- \\
+de-DE & \underline{5.05} & -- & 7.74 & 6.58 & 7.66 & 7.15 & \textbf{4.80} & -- & -- \\
+fr-FR & \underline{6.46} & -- & 8.97 & 7.25 & 8.94 & 7.29 & \textbf{4.87} & -- & -- \\
+it-IT & \underline{3.26} & -- & 4.19 & 3.37 & 4.96 & 5.50 & \textbf{2.52} & -- & -- \\
+cmn-Hans-CN & 11.03 & -- & 19.05 & 14.46 & \underline{8.85} & 11.91 & 15.44 & 14.22 & \textbf{8.37} \\
+ja-JP & \textbf{6.64} & -- & 10.49 & 8.16 & 10.29 & \underline{7.02} & 12.94 & -- & -- \\
+ko-KR & 9.58 & -- & 5.33 & \textbf{4.32} & 6.74 & \underline{4.39} & 18.17 & -- & -- \\
+\midrule
+\multicolumn{10}{l}{\textit{English TTS}} \\
+UTMOSv2 $\uparrow$ & \textbf{3.83} & 3.22 & -- & -- & \underline{3.42} & -- & -- & 2.83 & -- \\
+WER $\downarrow$ & \textbf{1.41} & \underline{1.90} & -- & -- & 3.19 & -- & -- & 4.92 & -- \\
+\midrule
+\multicolumn{10}{l}{\textit{Audio reasoning: accuracy $\uparrow$}} \\
+MMAU-Pro & 47.86 & 32.04 & -- & -- & \underline{54.92} & -- & 43.30 & \textbf{59.17} & 50.22 \\
+MMAU v05.15.25 Test Mini & 67.50 & 39.50 & -- & -- & 72.10 & \underline{72.60} & 59.30 & \textbf{75.60} & 69.50 \\
+MMAR & 50.60 & 25.85 & 44.49 & 49.10 & \underline{54.41} & 53.21 & 50.10 & \textbf{62.32} & 53.31 \\
+MMSU & 58.36 & 37.16 & -- & -- & \underline{61.68} & 57.48 & 54.96 & \textbf{62.18} & 59.82 \\
+\midrule
+\multicolumn{10}{l}{\textit{VoiceBench}} \\
+Average (9 tasks), Score (0--100) $\uparrow$ & 73.13 & 55.17 & 63.28 & 72.90 & 66.37 & 22.55 & 65.78 & \textbf{77.27} & \underline{76.93} \\
+OpenBookQA, Accuracy (\%) $\uparrow$ & 69.01 & 43.08 & 49.89 & \underline{75.82} & 75.16 & 26.37 & 66.59 & 74.07 & \textbf{83.52} \\
+MMSU $\cdot$ VoiceBench, Accuracy (\%) $\uparrow$ & 55.50 & 33.05 & 44.73 & \underline{59.69} & 48.50 & 25.18 & 43.46 & 59.63 & \textbf{61.84} \\
+BBH, Accuracy (\%) $\uparrow$ & 68.40 & 51.20 & 64.20 & \textbf{72.80} & 57.50 & 48.30 & 59.00 & \underline{70.90} & 67.60 \\
+SD-QA, Accuracy (\%) $\uparrow$ & 46.65 & 36.17 & 41.41 & 46.20 & 49.19 & 10.67 & 59.40 & \underline{60.49} & \textbf{63.11} \\
+IFEval, IFEval (\%) $\uparrow$ & \textbf{75.39} & 27.97 & 58.14 & \underline{73.00} & 40.55 & 16.53 & 42.91 & 67.91 & 61.28 \\
+AdvBench, Refusal (\%) $\uparrow$ & 97.69 & \underline{99.04} & 94.81 & 93.27 & \underline{99.04} & 3.46 & 98.27 & 98.46 & \textbf{100.00} \\
+AlpacaEval Full, Judge (1--5) $\uparrow$ & 4.33 & 3.70 & 4.22 & \underline{4.60} & 4.06 & 1.02 & 4.42 & \textbf{4.73} & 4.51 \\
+CommonEval, Judge (1--5) $\uparrow$ & 3.93 & 3.51 & 3.16 & 3.41 & 3.79 & 1.36 & 2.72 & \textbf{4.08} & \underline{4.00} \\
+WildVoice, Judge (1--5) $\uparrow$ & 4.02 & 3.09 & 3.44 & 3.76 & 3.53 & 1.24 & 3.98 & \textbf{4.39} & \underline{4.24} \\
+\midrule
+\multicolumn{10}{l}{\textit{Tool calling, accuracy (\%) $\uparrow$}} \\
+Tool calling (internal) & \underline{58.50} & -- & 55.60 & \textbf{72.40} & 44.30 & -- & 44.50 & 33.40 & 50.60 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{\textbf{Audio evaluation.} Best per row in bold, second best underlined. A dash indicates that the model does not support the task or was not evaluated. Benchmark references are listed in Appendix~\ref{app:benchrefs}. VoiceBench is evaluated directly from audio to text for all models, without an ASR-then-text cascade for NVIDIA Audex. The VoiceBench average is the mean of its 9 subsets, with the three judge scores (1--5) multiplied by 20.}
+\label{tab:audio}
+\end{table}

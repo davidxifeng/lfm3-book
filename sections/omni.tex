@@ -1,0 +1,338 @@
+\section{Omni-Modal Model: LFM3-Omni-2B}
+\label{sec:omni}
+
+LFM3-Omni-2B is our first omni-modal model. It is a single end-to-end model that understands text, images,
+video, and audio, and answers in text, speech, or interleaved text and speech. On a device it can take the
+place of a pipeline of separate speech recognition, vision-language, language, and speech synthesis models.
+It has 2.17B parameters and a 32K-token context.
+
+\paragraph{Architecture.}
+LFM3-Omni-2B combines the LFM3 backbone with the Liquid vision encoder and projector (Section~\ref{subsec:venc}), the
+causal audio encoder (Section~\ref{subsec:aenc}), and the parallel depth decoder and LiquidCodec (Sections~\ref{subsec:depth} and~\ref{subsec:codec}).
+All inputs are encoded into one interleaved sequence for the backbone (Figure~\ref{fig:omni-arch}), and the model has the
+output modes of LFM3-Audio-2B (Section~\ref{sec:audio}). Unlike LFM3-1.7B and LFM3-VL-2B, LFM3-Omni-2B does not reason
+before answering, and every assistant turn opens with an empty thinking block.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  box/.style={draw, rounded corners=1.5pt, minimum width=2.6cm, minimum height=0.5cm, align=center},
+  enc/.style={box, fill=violet!12},
+  note/.style={font=\tiny, text=black!55, align=center},
+  arr/.style={-{Stealth[length=3pt]}, black!70},
+  node distance=0.32cm and 0.75cm]
+\node[box, fill=black, text=white, minimum width=9.8cm, minimum height=0.85cm, align=center] (bb)
+  {\small LFM3-1.7B backbone\\[-1pt]{\tiny one interleaved sequence of audio, vision, and text tokens}};
+\node[box, below=0.45cm of bb.south, anchor=north] (vc) {Vision projector};
+\node[box, left=of vc] (ac) {Audio projector};
+\node[box, right=of vc] (emb) {Embedding};
+\node[enc, below=of ac] (ae) {LFM3 audio encoder};
+\node[enc, below=of vc] (ve) {Liquid vision encoder};
+\node[box, below=of emb] (tok) {Tokenizer};
+\node[note, below=0.25cm of ae] (ain) {spoken question, 16\,kHz};
+\node[note, below=0.25cm of ve] (vin) {image or video, any aspect ratio};
+\node[note, below=0.25cm of tok] (tin) {text prompt};
+\node[box, above=0.45cm of bb.north -| ac, anchor=south] (dd) {Depth decoder};
+\node[box, above=of dd] (codec) {LiquidCodec decoder};
+\node[note, above=0.25cm of codec] (sout) {speech out, 24\,kHz};
+\node[box, above=0.45cm of bb.north -| emb, anchor=south] (lm) {LM head};
+\node[note, above=0.25cm of lm] (tout) {text and tool calls out};
+\node[note] at (vc |- dd) {output stream:\\6 text tokens, then 12 speech frames};
+\foreach \a/\b in {ae/ac, ve/vc, tok/emb, dd/codec, codec/sout, lm/tout}
+  \draw[arr] (\a) -- (\b);
+\draw[arr] (ac) -- (ac |- bb.south);
+\draw[arr] (vc) -- (vc |- bb.south);
+\draw[arr] (emb) -- (emb |- bb.south);
+\draw[arr] (dd |- bb.north) -- (dd);
+\draw[arr] (lm |- bb.north) -- (lm);
+\end{tikzpicture}
+\caption{\textbf{LFM3-Omni-2B architecture.} Speech, images or video, and text are encoded into one input sequence for
+the LFM3-1.7B backbone. The language-model head produces text and tool calls, and the depth decoder and
+LiquidCodec turn backbone outputs into 24\,kHz speech. In interleaved mode, the output alternates 6 text tokens
+with 12 speech frames (0.96\,s of audio).}
+\label{fig:omni-arch}
+\end{figure}
+
+\subsection{Input Processing}
+\label{sec:omni-input}
+
+Images and video are processed as in LFM3-VL-2B (Section~\ref{subsec:vl_inputs}), with two tighter limits: an image takes at
+most 2,048 visual tokens, and a video at most 384 sampled frames. Each image, video, or audio input is wrapped in \texttt{<|vision\_start|>} and \texttt{<|vision\_end|>}. Despite their names, these markers wrap every non-text input, audio included. Audio is encoded by the causal audio encoder as in
+LFM3-Audio-2B (Section~\ref{subsec:aenc}). 
+
+\paragraph{Video with sound.}
+A video and its soundtrack enter the model as one interleaved span, so that what is seen and what is heard
+at the same moment sit next to each other in the sequence. The soundtrack is cut to the span of the video
+stream, so that audio time 0 is the first frame, and is encoded once as a whole by the causal audio encoder.
+Its tokens are then split at the start time of each frame pair: after each pair come the audio tokens from
+that pair's first frame up to the next pair's first frame, and the last pair takes the rest of the track. At
+2 frames per second each pair therefore carries 1\,s of sound, about 12 audio tokens. When a long video is
+sampled more sparsely, each pair carries a longer stretch of audio, so no part of the soundtrack is dropped.
+The whole video is wrapped in one outer pair of span markers:
+\begin{center}
+\small
+\begin{verbatim}
+<|vision_start|>
+<0.2 seconds><|vision_start|>[frames at 0.0 s, 0.5 s]<|vision_end|>[audio 0.0-1.0 s]
+<1.2 seconds><|vision_start|>[frames at 1.0 s, 1.5 s]<|vision_end|>[audio 1.0-2.0 s]
+<2.2 seconds><|vision_start|>[frames at 2.0 s, 2.5 s]<|vision_end|>[audio 2.0-3.0 s]
+...
+<|vision_end|>
+\end{verbatim}
+\end{center}
+Line breaks are added here for readability. A spoken or typed question can come before or after the video
+in the same user turn.
+
+\subsection{Training}
+\label{sec:omni-training}
+
+Unlike \lfmvl{} and \lfmaudio{}, \lfmomni{} does not start directly from \base{}. It is initialized from the
+audio mid-training checkpoint of LFM3-Audio-2B (Section~\ref{subsec:audio_training}), so speech input and speech output are
+already trained when vision is added.
+It then goes through five stages: projector warmup, omni mid-training, SFT, RL in three parallel branches (audio and omni, text, and vision), and merging of the branches into the released model.
+Table~\ref{tab:omni-stages} summarizes the stages before RL. As for LFM3-VL-2B (Section~\ref{subsec:vl_training}), all of them use
+Muon.
+
+\begin{table}[!htb]
+\centering
+
+\small
+\begin{tabular}{@{}llllll@{}}
+\toprule
+Stage & Trainable & Tokens & Peak LR & Schedule & Context \\
+\midrule
+Projector warmup & Projector & 20B & $10^{-4}$ & Constant; 250-step warmup & 32K \\
+Omni mid-training & All & 530B & $5\times10^{-5}$ & WSD; final 20\% decay & 32K \\
+SFT & All & 42B & $5\times10^{-5}$ & WSD; final 60\% linear decay & 32K \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Training of LFM3-Omni-2B before RL.} Token counts include text, visual, and audio tokens. Every stage trains on about 4.2M tokens per step. SFT packs conversations into sequences of 43K tokens, with attention restricted to each conversation.}
+\label{tab:omni-stages}
+\end{table}
+
+\paragraph{Projector warmup.}
+Warmup follows the projector warmup of LFM3-VL-2B (Section~\ref{subsec:vl_midtrain}) on image and video data, but aligns the
+projector to the backbone of the audio mid-training checkpoint instead of LFM3-1.7B-Base, for 20B tokens.
+
+\paragraph{Omni mid-training.}
+Omni mid-training updates all weights with the optimizer, schedule, and image and video mixture of vision
+mid-training (Section~\ref{subsec:vl_midtrain}), with the following changes. The model starts from the audio checkpoint instead of
+LFM3-1.7B-Base. The audio mixture of LFM3-Audio-2B mid-training is added at 35\% of the rows, with its
+relative proportions kept (Figure~\ref{fig:omni-data-mix} in Appendix~\ref{app:details}). Text-only examples make up 2\% of the rows, and
+the context is 32K tokens. Thinking traces are removed from all data.
+
+\paragraph{Supervised fine-tuning.}
+SFT continues from the final mid-training checkpoint and trains all parameters for 42B tokens. It combines the
+audio SFT mixture of LFM3-Audio-2B (Section~\ref{subsec:audio_training}), the text-only high-quality mix (Section~\ref{subsec:sft}), image and video SFT
+data (Section~\ref{subsec:vl_sft}), and the cross-modal data of Section~\ref{sec:omni-crossmodal} (Figure~\ref{fig:omni-data-mix}).
+Reasoning traces are removed, and the empty thinking block that opens every assistant turn is supervised.
+The learning rate warms up over 1.7B tokens, stays constant until 17B tokens, and decays linearly over the
+last 25B. SFT runs with 4-bit quantization-aware training, ramped in over the first 4B tokens.
+
+\paragraph{Audio and omni RL.}
+This branch applies the audio RL of Section~\ref{subsec:audio_training} to the omni SFT checkpoint, with the same objective, rewards
+and audio tasks, and adds tasks that combine speech with vision: spoken questions about images, spoken image
+descriptions, questions about videos with their soundtrack, and matching sounds to images. Sound--image
+matching is checked by a verifier, and the other new tasks are scored by the pairwise LLM judge, which sees the
+prompt's images or 16 frames of its video. As in audio RL, the judge score is combined with overlap against the reference.
+
+\paragraph{Text and vision RL.}
+The text branch trains the language model of the SFT checkpoint on text alone with the mixed RL of
+Section~\ref{subsec:mixed_rl} for 400 steps, with the length bonus ramped in from step 100. The vision branch applies the vision
+RL of Section~\ref{subsec:vl_rl} to the language model, vision encoder, and projector of the SFT checkpoint for 350 steps,
+followed by the repetition removal step of Section~\ref{par:repetition_removal}. Neither branch changes the audio encoder or the depth
+decoder.
+
+\paragraph{Merging.}
+As for LFM3-Audio-2B (Section~\ref{subsec:audio_training}), the RL branches are merged with task arithmetic on the SFT checkpoint they
+all start from. We compare merging algorithms and weightings on our audio, omni, text, and vision benchmarks and use
+\begin{equation}
+\theta = \theta_{\text{SFT}} + \lambda_a(\theta_{\text{audio+omni}} - \theta_{\text{SFT}})
++ \lambda_t(\theta_{\text{text}} - \theta_{\text{SFT}}) + \lambda_v(\theta_{\text{vision}} - \theta_{\text{SFT}})
+\end{equation}
+with $\lambda_a = 0.75$ and $\lambda_t = \lambda_v = 0.25$. The text term covers only the weights of the language model, and the vision term those of the language model, vision encoder, and projector. Each branch improves its own domain at some cost to the others, and the merge keeps most of the audio and omni gains and part of the text and vision gains.
+
+\subsection{Cross-Modal Data}
+\label{sec:omni-crossmodal}
+
+Single-modality data does not teach combinations of modalities, such as a spoken question about an image, a
+typed question answered aloud, or a choice among sound clips. We built cross-modal SFT data for these
+combinations (Table~\ref{tab:omni-crossmodal}), mostly by converting vision datasets into spoken
+conversations.
+
+\begin{table}[!htb]
+\centering
+
+\small
+\begin{tabular}{@{}lp{0.62\linewidth}@{}}
+\toprule
+Task & Data \\
+\midrule
+Spoken visual QA & Spoken questions about images, covering world knowledge, documents, everyday scenes,
+and questions about the model itself \\
+Audio selection & Choosing one of several sound clips by its category or by an acoustic property \\
+Spoken image description & Spoken requests to describe an image \\
+Spoken multiple choice & Multiple-choice questions about images, read aloud \\
+Audio-visual QA & Questions about videos and their soundtracks \\
+Audio-visual matching & Matching a photo to the sound it makes, or a sound to its photo \\
+Spoken tool calling & Spoken requests answered with tool calls on images \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Cross-modal SFT data of LFM3-Omni-2B, 9.3M chats in total.} A chat is one conversation in one pair of
+input and output modalities. Tasks are listed from largest to smallest.}
+\label{tab:omni-crossmodal}
+\end{table}
+
+\paragraph{Construction.}
+User turns are synthesized in a range of licensed voices and assistant turns in a single voice, after an LLM
+rewrites each query and answer into spoken style. Each conversation is emitted in several pairs of input and
+output modalities (speech to speech, text to speech, and speech to text). Numbers, dates, and addresses are
+spelled out before synthesis, and each clip is transcribed back and dropped if its word error rate exceeds 0.25.
+
+\paragraph{System prompts.}
+The system prompt sets the output modality. It combines an optional base, either a persona or a task prompt,
+with an optional output instruction. Without an instruction, the answer follows the modality of the input. The instruction is therefore always present when the input and output modalities differ, and in half of the chats where they match. Of the instructions, 30\% use the strings recommended for deployment (\emph{Respond with text.}\ and \emph{Respond with interleaved text and audio.}), and the rest are paraphrases. In 5\% of typed chats the system
+prompt asks for the other modality and the user's first turn overrides it. The model then keeps the requested
+modality for the rest of the conversation.
+
+\paragraph{Multiple choice and tool calls.}
+Answer options are shuffled and read in one of three styles (Table~\ref{tab:omni-mcq} in Appendix~\ref{app:details}). The expected answer
+is the letter, the letter and the option, the option alone, or a full sentence. The format is set in the
+system prompt, in the question, or left to a default, and it holds for the whole conversation. In spoken tool
+calls, each turn before a call is rewritten to say what the assistant is about to do rather than describing the result.
+
+\paragraph{Audio-visual matching.}
+Audio-visual matching teaches the model to relate what it hears to what it sees. Given a photo, the model picks the sound clip that goes with it, or given a clip, the photo of what made the sound. The items cover everyday concepts such as animals, vehicles, instruments, and household and outdoor scenes. Sound clips are kept only when an audio--text model~\citep{wu2023clap} confidently assigns them to their concept. Photos are only used when their assigned concept dominates the frame, so each item shows or sounds like one thing. Most distractors come from the same group as the target, such as another vehicle for a car. The media and options come first and the question after them, as when a user attaches files, so options are named by position. Depending on the prompt, the answer gives the position, the position and what it is, or a full sentence. 
+
+\paragraph{Audio selection.} Most audio training data has one clip per question. Audio selection teaches the model to compare several. Each item plays a few unlabeled clips back to back, and the model must select which one answers the question. This includes recognizing what each clip contains, such as which one is a dog barking, or comparing a property across clips, such as which is loudest, which note is highest, or which speaker matches another clip. Clips come from public sound-event, music, and speech corpora. Each item is checked to have exactly one correct answer.
+
+\subsection{Evaluation}
+\label{sec:omni-eval}
+
+All scores in this section were measured by Liquid AI. The baselines are Qwen2.5-Omni-3B and
+Qwen2.5-Omni-7B~\citep{xu2025qwen25omni}, Gemma 4 E2B and E4B~\citep{gemma2026gemma4},
+Phi-4-multimodal~\citep{abouelenin2025phi}, and Cosmos3 Edge~\citep{nvidia2026cosmos3}, and benchmark
+references are listed in Appendix~\ref{app:benchrefs}. Each model uses its own chat template, prompt format, and image and video
+preprocessing, with greedy decoding for text output. Table~\ref{tab:omni-crossmodal-eval} covers three kinds of
+cross-modal tasks. The first is video with its soundtrack (Daily-Omni, WorldSense, and AV-SpeakerBench, scored by
+multiple-choice accuracy). The second is an image paired with an audio clip (OmniBench on all 1,142 questions
+with the official prompt and parser, and its speech subset). The third is spoken visual QA, in which image
+benchmarks are posed with the question given only as speech.
+
+\begin{table}[!htb]
+\centering
+
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Benchmark & \begin{tabular}[b]{@{}c@{}}\textbf{LFM3-Omni}\\\textbf{2B}\end{tabular} & \begin{tabular}[b]{@{}c@{}}Qwen2.5-Omni\\3B\end{tabular} & \begin{tabular}[b]{@{}c@{}}Qwen2.5-Omni\\7B\end{tabular} & \begin{tabular}[b]{@{}c@{}}Gemma 4\\E2B\end{tabular} & \begin{tabular}[b]{@{}c@{}}Gemma 4\\E4B\end{tabular} & \begin{tabular}[b]{@{}c@{}}Phi-4\\multimodal\end{tabular} \\
+Total parameters & 2.2B & 6B & 10.7B & 5B & 8B & 5.6B \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{Video + audio understanding}} \\
+Daily-Omni & \textbf{70.09} & 58.81 & \underline{61.32} & 50.63 & 54.14 & 48.87 \\
+WorldSense & \textbf{47.10} & 44.99 & \underline{45.37} & 38.11 & 43.51 & 42.37 \\
+AV-SpeakerBench & \textbf{46.79} & 40.44 & \underline{43.24} & 32.32 & 36.36 & 37.95 \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{Image + audio understanding}} \\
+OmniBench (overall) & 46.32 & \underline{47.11} & \textbf{49.65} & 16.81 & 20.67 & 38.97 \\
+OmniBench (speech) & \textbf{48.25} & 45.65 & \underline{47.99} & 16.08 & 21.27 & 38.91 \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{Spoken visual QA}} \\
+RealWorldQA & \underline{64.68} & 61.05 & \textbf{69.93} & 39.35 & 49.02 & 64.31 \\
+MMStar & 51.79 & 50.80 & \textbf{57.27} & 38.87 & 44.60 & \underline{54.80} \\
+POPE & 83.78 & \underline{85.34} & \textbf{85.37} & 74.20 & 77.82 & 83.00 \\
+ERQA & \textbf{39.43} & 37.34 & \underline{39.16} & 20.63 & 32.12 & 30.81 \\
+EmbSpatial & \textbf{67.59} & 53.40 & \underline{59.51} & 44.08 & 54.01 & 42.60 \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Cross-modal evaluation of LFM3-Omni-2B.} Best per row in bold, second best underlined. POPE is the F1
+score over the adversarial, popular, and random subsets.}
+\label{tab:omni-crossmodal-eval}
+\end{table}
+
+LFM3-Omni-2B is best on 6 of the 10 cross-modal scores. These include all three audio-visual video benchmarks,
+where it leads Qwen2.5-Omni-7B, which has 10.7B parameters, by 8.8 points on Daily-Omni. It also leads on spoken
+embodied reasoning, with EmbSpatial 8.1 points above the next model. Qwen2.5-Omni-7B remains stronger on general
+spoken visual QA (RealWorldQA, MMStar, and POPE) and on OmniBench overall.
+
+LFM3-Omni-2B also handles single-modality tasks (Tables~\ref{tab:omni-vision-eval}
+and~\ref{tab:omni-audio-eval}). On vision it is competitive with models of 4--8B parameters. It has the best
+POPE score and the second-best results on SEED-Bench, RealWorldQA, MathVista, Video-MME, OCRBench, and
+EmbSpatial, and it trails on the knowledge-heavy MMMU and on InfoVQA. On audio it has the best TTS quality
+(UTMOSv2 3.80) and the second-best multilingual ASR and MMAR scores. Compared with the specialized
+LFM3-Audio-2B, it gives up some VoiceBench (64.73 against 73.13) and tool-calling (52.20 against 58.50)
+performance in exchange for vision.
+
+\begin{table}[!htb]
+\centering
+
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Benchmark & \begin{tabular}[b]{@{}c@{}}\textbf{LFM3-Omni}\\\textbf{2B}\end{tabular} & \begin{tabular}[b]{@{}c@{}}Qwen2.5-Omni\\3B\end{tabular} & \begin{tabular}[b]{@{}c@{}}Gemma 4\\E2B\end{tabular} & \begin{tabular}[b]{@{}c@{}}Gemma 4\\E4B\end{tabular} & \begin{tabular}[b]{@{}c@{}}Phi-4\\multimodal\end{tabular} & \begin{tabular}[b]{@{}c@{}}Cosmos3\\Edge\end{tabular} \\
+Total parameters & 2.2B & 6B & 5B & 8B & 5.6B & 4B \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{General}} \\
+MMStar & 55.67 & 55.67 & 46.47 & 52.00 & \textbf{59.33} & \underline{56.07} \\
+MMMU (val) & 42.44 & \underline{48.00} & 37.81 & 43.14 & \textbf{54.76} & 37.14 \\
+MMMU-Pro (vision) & 27.28 & 24.80 & 24.34 & \textbf{28.67} & \underline{27.63} & 13.76 \\
+MMBench & 73.68 & \underline{79.30} & 67.61 & 73.54 & \textbf{82.73} & 76.63 \\
+SEED-Bench (image) & \underline{75.07} & \textbf{75.27} & 72.53 & 74.78 & 72.24 & 74.73 \\
+RealWorldQA & \underline{66.54} & 63.14 & 48.63 & 53.07 & 64.84 & \textbf{72.81} \\
+MathVista (mini) & \underline{62.50} & 58.80 & 51.00 & 54.30 & \textbf{65.40} & 53.90 \\
+POPE & \textbf{89.34} & \underline{84.62} & 78.78 & 81.24 & 83.34 & 83.52 \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{Documents and OCR}} \\
+DocVQA & 92.47 & \textbf{92.71} & 73.49 & 77.91 & \underline{92.60} & 84.43 \\
+InfoVQA & 64.08 & \textbf{74.55} & 38.72 & 48.30 & \underline{65.98} & 60.94 \\
+OCRBench & \underline{806} & \textbf{863} & 731 & 761 & 795 & 751 \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{Grounding}} \\
+RefCOCO & 73.55 & \textbf{78.76} & 63.18 & 63.36 & -- & \underline{74.53} \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{Video}} \\
+MVBench & 58.03 & \underline{66.43} & 42.05 & 47.10 & 52.60 & \textbf{71.65} \\
+Video-MME (no subtitles) & \underline{57.70} & \textbf{62.59} & 47.70 & 52.44 & 53.44 & 55.89 \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{Spatial and embodied}} \\
+ERQA & 38.50 & \underline{40.25} & 35.25 & 34.50 & 35.75 & \textbf{41.00} \\
+EmbSpatial & \underline{70.55} & 65.58 & 47.64 & 62.28 & 57.83 & \textbf{76.24} \\
+RoboSpatial-Home & 49.14 & \textbf{52.00} & 27.71 & 38.29 & 41.14 & \underline{50.57} \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Vision results of LFM3-Omni-2B.} Best per row in bold, second best underlined. OCRBench is out of
+1,000, and DocVQA and InfoVQA use ANLS. RefCOCO boxes are parsed in each model's native coordinate format
+(Phi-4-multimodal outputs could not be parsed reliably and are not scored). MVBench and Video-MME use frames
+without audio.}
+\label{tab:omni-vision-eval}
+\end{table}
+
+\begin{table}[!htb]
+\centering
+
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Benchmark & \begin{tabular}[b]{@{}c@{}}\textbf{LFM3-Omni}\\\textbf{2B}\end{tabular} & \begin{tabular}[b]{@{}c@{}}Qwen2.5-Omni\\3B\end{tabular} & \begin{tabular}[b]{@{}c@{}}Gemma 4\\E2B\end{tabular} & \begin{tabular}[b]{@{}c@{}}Gemma 4\\E4B\end{tabular} & \begin{tabular}[b]{@{}c@{}}Phi-4\\multimodal\end{tabular} \\
+Total parameters & 2.2B & 6B & 5B & 8B & 5.6B \\
+\midrule
+English ASR, WER $\downarrow$ & 6.36 & \underline{6.30} & 8.26 & 7.82 & \textbf{5.14} \\
+Multilingual ASR, WER/CER $\downarrow$ & \underline{6.72} & 7.41 & 8.08 & \textbf{6.54} & -- \\
+English TTS, UTMOSv2 $\uparrow$ & \textbf{3.80} & \underline{3.42} & -- & -- & -- \\
+VoiceBench $\uparrow$ & 64.73 & \underline{66.37} & 63.28 & \textbf{72.90} & 64.97 \\
+Tool calling (internal) $\uparrow$ & 52.20 & 44.30 & \underline{55.60} & \textbf{72.40} & -- \\
+Audio understanding, MMAR $\uparrow$ & \underline{51.40} & \textbf{54.41} & 44.49 & 49.10 & 44.69 \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Audio results of LFM3-Omni-2B.} Metrics as in Table~\ref{tab:audio}. VoiceBench is the mean of its 9 subsets, with the three judge scores (1--5) multiplied by 20.
+Phi-4-multimodal does not support Korean speech and is not scored on multilingual ASR.}
+\label{tab:omni-audio-eval}
+\end{table}
+
+\paragraph{Omni versus specialist models.}
+Figure~\ref{fig:omni_radar} compares LFM3-Omni-2B with the three specialist models on the normalized category scores of Table~\ref{tab:omni_radar} (Appendix~\ref{app:omni_radar}). On speech, LFM3-Omni-2B exceeds LFM3-Audio-2B on MMAR, is within 0.2, 0.6, and 0.7 points on English ASR, TTS quality, and multilingual ASR, and trails by 6.3 points on spoken tool calling and 8.4 points on VoiceBench. On vision, it trails LFM3-VL-2B by 7.2 (video) to 31.2 (math and reasoning) points. Its math and reasoning score of 37.6 is close to the 41.0 that LFM3-VL-2B reaches without thinking, which is consistent with LFM3-Omni-2B answering without reasoning. On text, it trails LFM3-1.7B by 14.5 to 31.2 points on IFEval, GSM8K, MMLU-Pro, and BFCL V4. RULER is tested at different context lengths for the two models, 128K for LFM3-1.7B and 32K for LFM3-Omni-2B (Table~\ref{tab:omni_radar}).
+
+\input{floats/fig_omni_radar}

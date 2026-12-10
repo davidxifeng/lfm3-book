@@ -1,0 +1,19 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  box/.style={rectangle, rounded corners=2pt, draw=black!70, line width=0.5pt, align=center, minimum height=0.8cm},
+  arrow/.style={-{Stealth[length=1.6mm]}, line width=0.5pt},
+]
+\node[box, fill=black!4, minimum width=1.7cm] (in) at (0,0) {image, or pair\\of video frames};
+\node[box, fill=white, minimum width=1.7cm] (patch) at (2.45,0) {linear patchifier\\$2\times16\times16$};
+\node[box, fill=liquidlavender!35, minimum width=3.3cm] (enc) at (5.6,0) {14 layers: 8 gated 2D conv\\+ 6 bidirectional GQA\\(axial 2D RoPE)};
+\node[box, fill=white, minimum width=1.8cm] (merge) at (8.95,0) {$2\times2$ merge\\+ MLP projector};
+\node[box, fill=liquidpurple!12, draw=liquidpurple, minimum width=1.8cm] (lm) at (11.6,0) {LFM3 language\\model (1.73B)};
+\draw[arrow] (in) -- (patch); \draw[arrow] (patch) -- (enc); \draw[arrow] (enc) -- (merge); \draw[arrow] (merge) -- (lm);
+\node[font=\tiny, text=black!60, below=1pt of enc] {width 1024, 164M parameters};
+\node[font=\tiny, text=black!60, below=1pt of merge] {1 token per $32\times32$ px};
+\end{tikzpicture}
+\caption{\textbf{\lfmvl{} architecture.} Images use dynamic-resolution processing without spatial tiling. Video frames are embedded in pairs, and encoder layers operate independently within each pair. Each $2\times2$ block of patches becomes one visual token for the language backbone.}
+\label{fig:vl_arch}
+\end{figure}

@@ -1,0 +1,27 @@
+\section{Pre-Training}
+\label{sec:pretraining}
+
+\base{} is pre-trained on about 22T tokens in two phases. The main phase covers about 18T tokens, all at a 4K-token context. The mid-training phase covers the last 3.5T tokens and extends the context window from 4K to 256K tokens. Figure~\ref{fig:pretrain} and Table~\ref{tab:pretrain} summarize the stages.
+
+\input{floats/fig_pretrain}
+
+\input{floats/tab_pretrain}
+
+\subsection{Data}
+\label{subsec:pt_data}
+
+Compared with the LFM2 mixture~\citep{liquid2025lfm2}, the LFM3 mixture contains more scientific papers, more repository-level code, a wider range of knowledge sources, and considerably more mathematics. The main phase starts with web and synthetic data and then moves toward code, mathematics, and science. Multilingual data covers the 16 text languages listed in Section~\ref{subsec:backbone}. Because the 128K vocabulary encodes the newly added non-Latin-script languages much more compactly than the LFM2 vocabulary~\citep{liquid2026tokexp}, the same token budget covers more text in those languages.
+
+\subsection{Mid-Training and Context Extension}
+\label{subsec:midtraining}
+
+The last 3.5T tokens use curated, higher-quality data with a larger share of agentic traces and diverse tool calls than the main phase, to prepare the model for agentic post-training. Mid-training also includes chat data with and without thinking traces, formatted with the same chat template as the post-trained \lfmtext{} (Section~\ref{sec:chat}). The base model therefore already follows the chat template. Prompted through it, \base{} starts with a thinking trace by default and answers directly when an empty trace is prefilled.
+
+The context window is extended in three steps: 3T tokens at 32K, 500B tokens at 128K, and 50B tokens at 256K. The released \base{} and \lfmtext{} checkpoints support the full 256K-token window (262,144 tokens). The RoPE base of the global layers is not changed during the extension, because they rotate only the high-frequency half of each head and leave the other half unrotated (Section~\ref{subsec:backbone}). Only the six global layers see the full context, while the sliding-window and convolution layers work on the same local spans at every context length.
+
+We evaluate mid-training checkpoints with and without reasoning, so that gains in one mode cannot hide losses in the other.
+
+\subsection{Base Model}
+\label{subsec:base}
+
+We release \base{} for uses that need substantial adaptation, such as language- or domain-specific assistants, training on proprietary data, and research on post-training. All multimodal and decision models in this report are built from it (Figure~\ref{fig:family}).

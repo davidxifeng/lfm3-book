@@ -1,0 +1,26 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{l c c}
+\toprule
+\textbf{Test} & \textbf{Written} & \textbf{Heard} \\
+\midrule
+\multicolumn{3}{l}{\textit{Held-out audio}} \\
+Spoken questions, on tasks absent from training & 45.2 & 44.7 \\
+Spoken short states & 42.0 & 22.8 \\
+Assistant commands, real speakers (SLURP intents) & 87.4 & 81.7 \\
+Assistant commands in 12 languages (Speech-MASSIVE intents) & 85.2 & 63.4 \\
+Spoken language identification, 43 languages (FLEURS) & 92.4 & 92.5 \\
+Sound events (ESC-50~\citep{piczak2015esc}) & -- & 84.5 \\
+\midrule
+\multicolumn{3}{l}{\textit{Decision suites read aloud}} \\
+DecisionBench (Hanno Labs) v1, routing and triage & 83.4 & 78.2 \\
+JevBench v1.4.1, rows a voice can say & 87.6 & 89.0 \\
+Abstention: none of the options applies (internal) & 78.5 & 75.8 \\
+Typed Decisions, customer service & 50.5 & 48.0 \\
+Belebele, passages in 8 languages & 83.6 & 41.8 \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{d1-Omni-2B with written versus spoken input.} Scores are effective accuracy (0 is chance, 100 is all correct). In the second group, synthetic voices read the question and short state of 1,284 test rows aloud in each row's language.}
+\label{tab:d1_audio}
+\end{table}

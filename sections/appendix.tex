@@ -1,0 +1,461 @@
+\section{Text Evaluation Details}
+\label{app:text_eval}
+
+All models in Table~\ref{tab:text} are served with vLLM in BF16 at their full context length. Unless listed below, evaluations use temperature 0.6 and top-$p$ 0.95 with no output limit other than the context length. Agentic and coding evaluations run inside the harness named in parentheses in Table~\ref{tab:text}.
+
+\begin{itemize}
+  \item \textbf{BFCL V4}~\citep{patil2025bfcl}: greedy decoding, up to 32,768 output tokens.
+  \item \textbf{ToolSandbox}~\citep{lu2024toolsandbox}: greedy decoding, up to 1,024 tokens per turn.
+  \item \textbf{LiveClaw}: OpenClaw agent, up to 8,192 tokens per turn.
+  \item \textbf{Claw-Eval}: greedy decoding, 3 trials per task. We report the average and pass\textasciicircum{}3, the fraction of tasks solved in all three trials~\citep{yao2024taubench}.
+  \item \textbf{BrowseComp-Plus}: OpenClaw agent, greedy decoding, up to 8,192 tokens per turn.
+  \item \textbf{WebArena-Verified}~\citep{zhou2024webarena}: up to 40 steps.
+  \item \textbf{MCP-Atlas}: up to 256 turns.
+  \item \textbf{EnterpriseOps-Gym} and \textbf{AutomationBench}: up to 50 turns.
+  \item \textbf{SWE-bench}~\citep{jimenez2024swebench} Verified and Multilingual: OpenCode agent, up to 250 turns.
+  \item \textbf{Terminal-Bench 2.1}: OpenCode agent, up to 100 turns.
+\end{itemize}
+{\sloppy IFStruct is our structured-output instruction-following benchmark, released at \url{https://huggingface.co/datasets/LiquidAI/ifstruct-v1.0}. References for all text benchmarks are listed in Appendix~\ref{app:benchrefs}.\par}
+
+\section{Additional Training and Deployment Details}
+\label{app:details}
+
+This appendix collects data mixtures, hyperparameters, and file listings that the main text summarizes.
+
+\paragraph{Text model.} Table~\ref{tab:mixed_rl_data} gives the domains of the mixed-RL data (Section~\ref{subsec:mixed_rl}). Tables~\ref{tab:posttrain_results} and~\ref{tab:posttrain_length} give scores and mean response lengths after each post-training stage (Section~\ref{subsec:text_eval}).
+
+\input{floats/tab_mixed_rl_data}
+
+\input{floats/tab_posttrain_results}
+
+\input{floats/tab_posttrain_length}
+
+\paragraph{Vision-language model.} Tables~\ref{tab:vl_midtrain_domains}--\ref{tab:vl_rl_settings} give the data mixtures of vision mid-training, SFT, and vision RL, and the settings of vision RL (Section~\ref{sec:vision}).
+
+\begin{table}[htbp]
+\centering
+\small
+
+\begin{tabular}{@{}lr@{}}
+\toprule
+Primary source domain & Share (\%) \\
+\midrule
+General vision, captioning, and multi-image tasks & 26.4 \\
+Documents, OCR, charts, and tables & 18.7 \\
+Visual grounding and detection & 15.1 \\
+Multilingual and cultural understanding & 11.9 \\
+Video understanding & 9.4 \\
+GUI and web understanding & 8.4 \\
+Spatial and embodied reasoning & 6.5 \\
+Math, science, and logical reasoning & 3.5 \\
+\textbf{Total} & \textbf{100.0} \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Domain breakdown of the multimodal mid-training data mixture for LFM3-VL-2B.} Shares are by examples in the final mix.}
+\label{tab:vl_midtrain_domains}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\small
+
+\begin{tabular}{@{}lr@{}}
+\toprule
+Primary source domain & Share (\%) \\
+\midrule
+General vision, captioning, and multi-image tasks & 32.7 \\
+Documents, OCR, charts, and tables & 22.5 \\
+Video understanding & 15.4 \\
+GUI and web understanding & 10.6 \\
+Visual grounding and detection & 6.8 \\
+Math, science, and logical reasoning & 6.5 \\
+Multilingual and cultural understanding & 3.4 \\
+Spatial and embodied reasoning & 2.0 \\
+\textbf{Total} & \textbf{100.0} \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Domain breakdown of the multimodal SFT mixture for LFM3-VL-2B.}
+Shares are by examples in the final mix after filtering and
+deduplication.}
+\label{tab:vl_sft_domains}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\small
+
+\begin{tabular}{@{}lr@{}}
+\toprule
+Primary source domain & Share (\%) \\
+\midrule
+Documents, OCR, and charts & 26.4 \\
+Mathematics, science, and logical reasoning & 22.0 \\
+Counting, grounding, and visual search & 13.7 \\
+Visual knowledge and recognition & 13.2 \\
+Spatial reasoning and visual puzzles & 12.1 \\
+Captioning and instruction following & 10.7 \\
+GUI understanding and actions & 1.9 \\
+\textbf{Total} & \textbf{100.0} \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Domain breakdown of the vision RL mixture.}
+Shares are by training prompts.}
+\label{tab:vl_rl_data}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\small
+
+\begin{tabular}{@{}ll@{}}
+\toprule
+Setting & Value \\
+\midrule
+Algorithm & GSPO \\
+Optimizer / learning rate & Muon / $4\times10^{-6}$ \\
+Prompts / rollouts per prompt & 252 / 8 \\
+PPO minibatch size  & 252 \\
+Prompt / response limits & 4,096 / 8,192 tokens \\
+Lower / upper clipping bounds & 0.0003 / 0.0004 \\
+KL penalty coefficient & 0 \\
+Length bonus / overlong penalty & None / none \\
+Thinking & Enabled \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Hyperparameters of vision RL.}}
+\label{tab:vl_rl_settings}
+\end{table}
+
+\paragraph{Audio model.} Table~\ref{tab:audio_mt_sft_data} gives the data mixtures of audio mid-training and SFT (Section~\ref{subsec:audio_training}).
+
+\begin{table}[htbp]
+\centering
+\small
+
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Category & Audio hours & Mid-training (\%) & SFT (\%) \\
+\midrule
+Speech recognition & 568{,}289 & 38.1 & 10.5 \\
+Speech-to-speech chat & 299{,}387 & 20.0 & 25.0 \\
+Speech translation & 138{,}947 & 4.0 & 4.1 \\
+Speech synthesis & 65{,}004 & 8.0 & 3.2 \\
+Tool calling & 32{,}635 & 5.0 & 34.3 \\
+Audio understanding & 18{,}451 & 4.8 & 10.1 \\
+Speech-to-text reasoning & 2{,}675 & -- & 4.3 \\
+Text only & 0 & 20.1 & 8.5 \\
+\textbf{Total} & \textbf{1{,}125{,}388} & \textbf{100.0} & \textbf{100.0} \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Training data mixture by task category for LFM3-Audio-2B.} Audio hours count input and output audio over the distinct datasets used in either stage. Proportions are shares of training context positions (text tokens plus audio frames at 12.5\,Hz). These shares are sampling weights corrected for average item length.}
+\label{tab:audio_mt_sft_data}
+\end{table}
+
+\paragraph{Omni-modal model.} Figure~\ref{fig:omni-data-mix} shows the data mixtures of omni mid-training and SFT, and Table~\ref{tab:omni-mcq} lists the styles of the spoken multiple-choice questions (Section~\ref{sec:omni}).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{images/omni_data_mix.png}
+\caption{\textbf{Data mixtures of LFM3-Omni-2B.} Share of sampled rows in omni mid-training and in SFT.}
+\label{fig:omni-data-mix}
+\end{figure}
+
+\begin{table}[!htb]
+\centering
+
+\small
+\begin{tabular}{@{}lrp{0.62\linewidth}@{}}
+\toprule
+Style & Share (\%) & Example \\
+\midrule
+Lettered options & 50 & \emph{What is the man holding? A, an umbrella. B, a kite. C, a surfboard. D, a
+camera.} \\
+Woven into the question & 30 & \emph{Is the man holding an umbrella, a kite, a surfboard, or a camera?} \\
+Options as sentences & 20 & \emph{What is the man holding? It could be that he is holding an umbrella. It
+could be that he is holding a kite. \ldots} \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Answer formats for the first style}} \\
+\multicolumn{3}{@{}l}{\emph{B.} \quad / \quad \emph{B, a kite.} \quad / \quad \emph{A kite.} \quad / \quad
+\emph{The man is holding a kite.}} \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Styles of spoken multiple-choice questions, with the share of questions read in each style.} The
+example is illustrative.}
+\label{tab:omni-mcq}
+\end{table}
+
+\paragraph{GGUF files.} Table~\ref{tab:gguf} lists the quantization types in each GGUF repository (Section~\ref{sec:deployment}).
+
+\input{floats/tab_gguf}
+
+\FloatBarrier
+
+\clearpage
+\section{Full Vision-Language Results}
+\label{app:vl}
+
+Tables~\ref{tab:vl_full_a} and~\ref{tab:vl_full_b} list all 62 vision-language benchmarks. Scores are normalized to 0--100 (MME is originally on a 0--2800 scale, OCRBench on 0--1000, and DocVQA and InfographicVQA on 0--1). RefCOCO-avg is the mean P@1 over the eight splits of RefCOCO (val, testA, testB), RefCOCO+ (val, testA, testB), and RefCOCOg (val, test). POPE~\citep{li2023pope} is the F1 score over its adversarial, popular, and random subsets. MMMU-Pro is the multiple-choice variant with 10 options. Representative benchmarks include MMMU~\citep{yue2024mmmu}, MMStar~\citep{chen2024mmstar}, MMBench~\citep{liu2024mmbench}, BLINK~\citep{fu2024blink}, DocVQA~\citep{mathew2021docvqa}, ChartQA~\citep{masry2022chartqa}, MathVista~\citep{lu2024mathvista}, ERQA~\citep{team2025geminirobotics}, OpenEQA~\citep{majumdar2024openeqa}, VSI-Bench~\citep{yang2025thinking}, MVBench~\citep{li2024mvbench}, and Video-MME~\citep{fu2025videomme}. Best per row in bold, second best underlined (the two \lfmvl{} configurations are ranked as separate entries).
+
+\input{floats/tab_vl_full_a}
+
+\input{floats/tab_vl_full_b}
+
+\section{Vision-Language Scores Across Training Stages}
+\label{app:vl_stages}
+
+Tables~\ref{tab:vl_stages}--\ref{tab:vl_stages_part3} report every vision-language benchmark after the final vision mid-training checkpoint, after SFT, and after vision RL and MOPD, with and without thinking (Section~\ref{subsec:vl_eval}).
+
+\begin{table*}[p]
+\centering
+\small
+
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{Mid-training} & \multicolumn{2}{c}{SFT} & \multicolumn{2}{c}{RL + MOPD} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Benchmark & Think & No think & Think & No think & Think & No think \\
+\midrule
+\multicolumn{7}{l}{\textbf{General}} \\
+MME & 79.9 & 73.6 & 86.7 & 78.7 & 86.9 & 76.7 \\
+MMStar & 63.3 & 57.5 & 71.7 & 60.7 & 74.4 & 62.2 \\
+SimpleVQA & 31.0 & 27.4 & 35.2 & 27.7 & 36.3 & 27.7 \\
+SEED-Bench (image) & 76.0 & 75.8 & 78.4 & 76.1 & 78.6 & 76.8 \\
+MMBench (dev EN v1.1) & 75.2 & 74.1 & 83.7 & 76.2 & 86.1 & 76.5 \\
+MMMU (val) & 38.7 & 41.2 & 51.1 & 45.1 & 55.7 & 48.6 \\
+MMMU-Pro & 26.4 & 26.7 & 35.8 & 31.4 & 45.7 & 35.0 \\
+MM-Vet (v1) & 45.7 & 36.7 & 51.3 & 41.1 & 57.4 & 44.3 \\
+MM-IFEval & 51.2 & 42.4 & 58.4 & 50.4 & 72.8 & 54.7 \\
+MuirBench & 48.6 & 54.6 & 62.3 & 58.3 & 66.4 & 61.2 \\
+\textbf{Average} & \textbf{53.6} & \textbf{51.0} & \textbf{61.5} & \textbf{54.6} & \textbf{66.0} & \textbf{56.4} \\
+\addlinespace
+\multicolumn{7}{l}{\textbf{Perception}} \\
+BLINK & 64.5 & 67.5 & 67.6 & 64.8 & 71.1 & 68.7 \\
+CountBenchQA & 84.4 & 80.5 & 91.0 & 86.9 & 93.0 & 86.4 \\
+HallusionBench & 54.2 & 51.2 & 64.1 & 53.2 & 65.6 & 52.5 \\
+POPE & 86.5 & 88.3 & 88.0 & 86.3 & 88.7 & 86.2 \\
+PerceptionBench & 28.3 & 28.5 & 33.7 & 27.8 & 37.1 & 28.4 \\
+HR-Bench (4K) & 70.2 & 72.0 & 79.1 & 71.6 & 82.3 & 71.0 \\
+HR-Bench (8K) & 68.2 & 67.0 & 75.3 & 67.8 & 76.2 & 64.9 \\
+ZoomBench (full + crop average) & 54.9 & 58.2 & 62.1 & 60.7 & 62.6 & 60.4 \\
+V*Bench & 84.8 & 85.3 & 83.8 & 81.7 & 86.4 & 80.6 \\
+RealWorldQA & 72.2 & 70.5 & 76.3 & 73.9 & 79.3 & 73.1 \\
+CV-Bench & 87.0 & 87.9 & 88.1 & 85.0 & 88.8 & 85.4 \\
+\textbf{Average} & \textbf{68.7} & \textbf{68.8} & \textbf{73.6} & \textbf{69.0} & \textbf{75.6} & \textbf{68.9} \\
+\addlinespace
+\bottomrule
+\end{tabular}
+}
+\caption{\textbf{Per-benchmark results across vision training stages, with and without thinking.} Scores are on a 0--100 scale.}
+\label{tab:vl_stages}
+\end{table*}
+
+\begin{table*}[p]
+\centering
+\small
+
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{Mid-training} & \multicolumn{2}{c}{SFT} & \multicolumn{2}{c}{RL + MOPD} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Benchmark & Think & No think & Think & No think & Think & No think \\
+\midrule
+\multicolumn{7}{l}{\textbf{Document, OCR \& Chart}} \\
+DocVQA (val) & 93.6 & 92.8 & 96.2 & 94.9 & 96.7 & 94.9 \\
+TextVQA (val) & 85.6 & 83.9 & 86.2 & 85.4 & 87.9 & 85.8 \\
+OCRBench v1 & 84.3 & 79.7 & 84.6 & 81.6 & 86.3 & 82.2 \\
+OCRBench v2 (En) & 52.4 & 47.1 & 54.6 & 48.0 & 63.5 & 48.1 \\
+ChartQA (test) & 89.4 & 82.7 & 91.7 & 82.0 & 92.7 & 81.4 \\
+InfographicVQA (val) & 71.9 & 64.9 & 82.1 & 69.6 & 86.2 & 70.6 \\
+CharXiv (descriptive, val) & 70.1 & 59.6 & 84.9 & 62.7 & 87.5 & 65.5 \\
+CharXiv (reasoning, val) & 48.3 & 41.1 & 60.5 & 39.3 & 70.2 & 44.5 \\
+\textbf{Average} & \textbf{74.4} & \textbf{69.0} & \textbf{80.1} & \textbf{70.4} & \textbf{83.9} & \textbf{71.6} \\
+\addlinespace
+\multicolumn{7}{l}{\textbf{Math \& logical reasoning}} \\
+LogicVista & 35.1 & 33.8 & 46.8 & 33.8 & 60.4 & 30.2 \\
+MATH-Vision (full) & 18.3 & 17.7 & 34.1 & 22.8 & 51.6 & 28.4 \\
+MathVista (mini) & 70.5 & 63.1 & 80.7 & 65.7 & 84.2 & 68.5 \\
+We-Math (testmini, strict) & 33.0 & 19.6 & 53.6 & 19.6 & 68.6 & 20.1 \\
+DynaMath (average accuracy) & 54.1 & 38.5 & 69.2 & 48.2 & 79.2 & 57.7 \\
+\textbf{Average} & \textbf{42.2} & \textbf{34.5} & \textbf{56.9} & \textbf{38.0} & \textbf{68.8} & \textbf{41.0} \\
+\addlinespace
+\multicolumn{7}{l}{\textbf{Visual grounding}} \\
+RefCOCO-avg & 87.9 & 83.0 & 89.2 & 85.3 & 90.5 & 87.4 \\
+RefCOCO-M & 93.6 & 88.5 & 94.7 & 92.7 & 95.2 & 92.9 \\
+Point-Bench & 69.9 & 64.5 & 71.9 & 70.3 & 73.8 & 69.6 \\
+RefSpatial-Bench & 35.0 & 43.3 & 46.2 & 35.0 & 49.8 & 40.6 \\
+\textbf{Average} & \textbf{71.6} & \textbf{69.8} & \textbf{75.5} & \textbf{70.8} & \textbf{77.3} & \textbf{72.6} \\
+\addlinespace
+\bottomrule
+\end{tabular}
+}
+\caption{\textbf{Training-stage results continued from Table~\ref{tab:vl_stages} (2/3).} Scores are on a 0--100 scale.}
+\label{tab:vl_stages_part2}
+\end{table*}
+
+\begin{table*}[p]
+\centering
+\small
+
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{Mid-training} & \multicolumn{2}{c}{SFT} & \multicolumn{2}{c}{RL + MOPD} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Benchmark & Think & No think & Think & No think & Think & No think \\
+\midrule
+\multicolumn{7}{l}{\textbf{Embodied reasoning}} \\
+EmbSpatial-Bench & 75.1 & 77.6 & 81.6 & 76.7 & 82.9 & 77.1 \\
+ERQA & 40.8 & 40.5 & 48.3 & 42.0 & 48.2 & 40.5 \\
+MindCube (tinybench) & 43.9 & 62.1 & 43.7 & 51.3 & 56.5 & 51.3 \\
+SAT (val + test) & 70.1 & 92.1 & 78.1 & 68.4 & 80.2 & 71.0 \\
+RoboSpatial-Home & 57.1 & 56.9 & 60.3 & 48.3 & 63.4 & 51.4 \\
+Where2Place & 49.9 & 60.5 & 42.7 & 43.5 & 44.9 & 42.8 \\
+OpenEQA (episodic memory, video) & 66.2 & 59.2 & 74.0 & 63.3 & 76.3 & 66.0 \\
+VSI-Bench & 50.7 & 61.7 & 58.4 & 61.9 & 63.1 & 63.3 \\
+\textbf{Average} & \textbf{56.7} & \textbf{63.8} & \textbf{60.9} & \textbf{56.9} & \textbf{64.4} & \textbf{57.9} \\
+\addlinespace
+\multicolumn{7}{l}{\textbf{GUI understanding}} \\
+ScreenSpot-Pro & 42.1 & 42.0 & 51.2 & 47.1 & 55.5 & 49.3 \\
+ScreenSpot-v2 Desktop & 89.8 & 93.4 & 93.7 & 94.9 & 94.6 & 95.5 \\
+ScreenSpot-v2 Mobile & 88.0 & 89.6 & 91.2 & 93.4 & 92.2 & 91.6 \\
+ScreenSpot-v2 Web & 84.9 & 88.3 & 87.9 & 88.6 & 89.9 & 89.7 \\
+\textbf{Average} & \textbf{76.2} & \textbf{78.3} & \textbf{81.0} & \textbf{81.0} & \textbf{83.1} & \textbf{81.5} \\
+\addlinespace
+\multicolumn{7}{l}{\textbf{Video}} \\
+MVBench & 55.0 & 58.2 & 65.0 & 59.8 & 69.4 & 59.5 \\
+ActivityNet-QA (test) & 65.0 & 60.5 & 70.0 & 56.4 & 71.2 & 59.1 \\
+LVBench & 27.8 & 38.9 & 41.4 & 41.0 & 41.2 & 40.9 \\
+MLVU (dev, M-Avg) & 54.0 & 64.3 & 69.2 & 64.3 & 71.3 & 63.9 \\
+MMVU (val) & 37.3 & 37.3 & 50.4 & 44.5 & 52.9 & 45.1 \\
+MotionBench (dev) & 53.4 & 52.0 & 61.6 & 56.9 & 64.0 & 56.8 \\
+Video-MME (v1, no subtitles) & 45.9 & 55.8 & 61.0 & 58.0 & 62.8 & 57.9 \\
+Video-MME (v1, subtitles) & 47.4 & 61.3 & 65.9 & 62.6 & 69.0 & 63.1 \\
+Video-MMMU & 25.8 & 35.7 & 44.0 & 38.8 & 49.6 & 39.3 \\
+\textbf{Average} & \textbf{45.7} & \textbf{51.6} & \textbf{58.7} & \textbf{53.6} & \textbf{61.2} & \textbf{54.0} \\
+\addlinespace
+\multicolumn{7}{l}{\textbf{Multilingual}} \\
+MMMB & 79.8 & 79.1 & 84.2 & 80.2 & 85.2 & 80.4 \\
+Multilingual MMBench & 69.3 & 69.7 & 79.3 & 70.8 & 83.6 & 72.0 \\
+\textbf{Average} & \textbf{74.6} & \textbf{74.4} & \textbf{81.8} & \textbf{75.5} & \textbf{84.4} & \textbf{76.2} \\
+\addlinespace
+\multicolumn{7}{l}{\textbf{Agentic}} \\
+MM-ToolSandbox (partial credit) & 19.7 & 19.4 & 36.0 & 21.4 & 42.5 & 32.9 \\
+\textbf{Average} & \textbf{19.7} & \textbf{19.4} & \textbf{36.0} & \textbf{21.4} & \textbf{42.5} & \textbf{32.9} \\
+\addlinespace
+\textbf{Total average} & \textbf{60.1} & \textbf{60.1} & \textbf{67.6} & \textbf{60.9} & \textbf{71.4} & \textbf{62.1} \\
+\bottomrule
+\end{tabular}
+}
+\caption{\textbf{Training-stage results continued from Table~\ref{tab:vl_stages} (3/3).} Scores are on a 0--100 scale.}
+\label{tab:vl_stages_part3}
+\end{table*}
+
+\section{Decision Models: Vision Benchmarks}
+\label{app:d1}
+
+Table~\ref{tab:d1_vision} lists the vision benchmarks used in the d1 average. Each benchmark is read as a decision over its options, on at most 1,000 rows. POPE, MME, and VisualWebBench are close to saturation.
+
+\input{floats/tab_d1_vision}
+
+\section{Serving Throughput}
+\label{app:gpu}
+
+Tables~\ref{tab:gpu_text_full} and~\ref{tab:gpu_vl_full} list the output throughput values plotted in Figures~\ref{fig:gpu_text}a and~\ref{fig:gpu_vl}a (one NVIDIA B300, SGLang 0.5.22 with LFM3 support, BF16, mean of 3 runs).
+
+\input{floats/tab_gpu_text_full}
+
+\input{floats/tab_gpu_vl_full}
+
+\clearpage
+\section{Omni versus Specialist Scores}
+\label{app:omni_radar}
+
+\input{floats/tab_omni_radar}
+
+\section{LiquidCodec Architecture Details and Reconstruction Results}
+\label{app:codec}
+
+\input{floats/tab_codec}
+
+Table~\ref{tab:codec} summarizes LiquidCodec's architecture and signal-processing configuration. Table~\ref{tab:codec_recon} lists the reconstruction results summarized in Section~\ref{subsec:codec}. All codecs reconstruct the same test utterances, and Mimi uses 12 of its 32 codebooks.
+
+\input{floats/tab_codec_recon}
+
+\section{Embodied Agents: Training and Evaluation Details}
+\label{app:embodied}
+
+This appendix gives the formal definitions, training data, and evaluation details of the three embodied models (Section~\ref{sec:embodied}).
+
+\paragraph{Training.} The VLO is trained with next-token cross-entropy on its assistant turns and the VLN model on its five output tokens, with prompts and observations masked. The VLO adapter leaves the vision encoder frozen and is trained with AdamW. The VLN and VLA models use learning-rate warmup and cosine decay. GPU-hours are aggregate device-hours of the training runs behind each reported checkpoint.
+
+\subsection{Orchestration}
+\label{app:embodied_orch}
+
+\paragraph{Policy and skill monitor.} At turn $k$, the VLO receives the instruction $x$, the interaction history, and the observation $o_k=(I_k,s_k)$, made of the camera image $I_k$ and the proprioceptive state $s_k$, and emits a thought followed by one tool call or a final message $a_k$:
+\begin{equation}
+a_k \sim \pi_\theta\big(\cdot \mid x,\ \{(o_j,a_j,r_j)\}_{j<k},\ o_k\big),
+\label{eq:embodied_orch_policy}
+\end{equation}
+where $\pi_\theta$ is the VLO and $r_j$ the JSON result of call $a_j$. The skill monitor $p_\phi$ cancels a running skill at time $t$ when
+\begin{equation}
+c_t = \mathbb{1}\big[\,p_\phi(\textsf{yes}\mid q_{\text{stop}},\ \sigma_t,\ I_{t_0},\ I_{t-\Delta},\ I_t)\ \ge\ \tau\ \wedge\ \hat y_t \neq \textsf{as planned}\,\big]
+\label{eq:embodied_orch_stop}
+\end{equation}
+equals one. Here $\sigma_t$ is the state record, $I_{t_0}$, $I_{t-\Delta}$, and $I_t$ are the frames at skill start, $\Delta=0.5$\,s ago, and now, $q_{\text{stop}}$ is the question whether to stop, and $\hat y_t$ is the outcome the monitor rates most likely among \textsf{as planned}, \textsf{dropped}, \textsf{target moved}, and \textsf{contact}, read from the same forward pass. The held-out evaluation uses $\tau=0.8$.
+
+\paragraph{Data and training.} The 40,247 training samples come from 18,300 robot episodes and 9,000 auxiliary samples. A scripted teacher with privileged simulator state on a Franka arm in Isaac Sim~\citep{nvidia2026isaacsim} provides 7,900 episodes (about 20,000 samples after repetition), including recovery from injected disturbances. Upsampling their 256-pixel renders to 512 pixels raised closed-loop success from 166 to 196 of 300 episodes in a matched comparison. The rest of the data comes from about 10,500 MuJoCo trajectories on Panda and UR5e arms and about 9,000 tool-use, embodied-reasoning, and pointing samples, including When2Call~\citep{ross2025when2call}, RoboPoint~\citep{yuan2024robopoint}, and PixMo-Points~\citep{deitke2024molmo}. We train a rank-32 LoRA adapter~\citep{hu2022lora} on the language model for one epoch (6.2 GPU-hours on one MI325X), and the monitor as a rank-64 LoRA on d1-2B (0.2 GPU-hours) on 43,700 rows from 295 teacher episodes, labeled from simulator events.
+
+\paragraph{Evaluation.} The ten task families each have 30 seeds that never occur in training, with one rollout per seed. An episode succeeds when task-specific checks on the final scene pass, for example the target in the tray and nothing else moved. Infeasible and ambiguous requests succeed when nothing is moved and the final message is accurate. The scripted teacher and the VLO run on the same seeds, and the UR10e evaluation repeats them with that arm. Monitor training, development, and held-out episodes use disjoint seeds, and the disturbances are applied in simulation while a skill runs. The embodied-reasoning comparison averages CV-Bench, EmbSpatial-Bench, ERQA, MindCube, Point-Bench, RefSpatial-Bench, RoboSpatial-Home, SAT, and Where2Place (Appendix~\ref{app:benchrefs}), and the general comparison averages 256-example subsets of 18 vision-language benchmarks from Section~\ref{sec:vision}, both against the checkpoint the adapter starts from.
+
+\subsection{Navigation}
+\label{app:embodied_nav}
+
+\paragraph{Trajectory decoding.} The residual codes $c_1,c_2,c_3$ decode to a trajectory of ten waypoints,
+\begin{equation}
+\hat{\boldsymbol\delta} \;=\; \mathbf W^{-1}\sum_{\ell=1}^{3}\mathbf C_\ell[c_\ell],
+\qquad
+\mathbf p_k \;=\; \mathbf p_{k-1}\oplus\hat{\boldsymbol\delta}_k,\quad k=1,\dots,10,\quad \mathbf p_0=\mathbf 0,
+\label{eq:embodied_nav}
+\end{equation}
+where $\mathbf C_\ell\in\mathbb R^{256\times30}$ is the level-$\ell$ codebook and $\hat{\boldsymbol\delta}$ stacks ten relative poses $\hat{\boldsymbol\delta}_k=(\Delta x_k,\Delta y_k,\Delta\theta_k)$ in meters and radians, each in the frame of the previous waypoint, so that $\oplus$ is SE(2) composition. The diagonal weights $\mathbf W$ are chosen so that squared distance in the weighted space approximates the error in waypoint position and heading, and the codebooks are fit in that space by residual $k$-means on expert trajectories.
+
+\paragraph{Data and training.} The training set has 2.8M decisions from 74,600 simulated episodes in scanned and synthetic indoor scenes, none of which appear in the evaluation splits, with route-following, object-goal, and point-goal instructions and randomized robot geometry, plus general vision-language data with 22\% of the sampling weight. Labels come from a clearance-aware expert planner, which in a matched comparison improved RxR success by 11.5 points over shortest-path labels and left R2R unchanged. We fine-tune all parameters with Muon~\citep{jordan2024muon} for 4,000 steps (72 GPU-hours on eight MI325X GPUs).
+
+\paragraph{Evaluation.} Episodes run in habitat-sim in our own harness, whose metrics match the VLN-CE implementations. The 1,000 episodes per split are sampled with seed 0 from R2R-CE val-unseen and RxR-CE English val-unseen, and every model sees the same episodes. The camera renders $480\times270$ RGB with a $120^\circ$ horizontal field of view, and each 0.1\,s step moves the agent at most 0.25\,m and turns it at most $30^\circ$. The simulator waits for each query, and an episode that exhausts its 500-step budget counts as a failure. LightNav-0 runs from its released weights and code (commit \texttt{3015508}). Under its own protocol, with wall sliding and its runner's default stop at the end of the budget, our harness gives 66.3\% on the full R2R split and 73.4\% on the same 1,000 RxR episodes, close to its reported 68.5\% and 73.6\%. The Orin timing is end to end on a Jetson AGX Orin with TensorRT in FP16, for a query with the maximum of 14 frames.
+
+\subsection{Manipulation}
+\label{app:embodied_manip}
+
+\paragraph{Action head and loss.} With $K=8$ action queries and $D=32$ padded action dimensions, the training loss and the raw outputs of the head are
+\begin{equation}
+\mathcal L=\frac{\sum_{b,t,d} m_{btd}\big[(1-g_{bd})\,\lvert z_{btd}-a_{btd}\rvert+g_{bd}\,\mathrm{BCE}\big(\sigma(z_{btd}),a_{btd}\big)\big]}{\sum_{b,t,d} m_{btd}},
+\qquad
+\mathbf z_{bt}=W^{\text{out}}_{e_b}\,\mathrm{LN}_{e_b}\big(f_\phi(\mathbf h_{b,q_t})\big),
+\label{eq:embodied_manip}
+\end{equation}
+where $b=1,\dots,B$, $t=1,\dots,K$, and $d=1,\dots,D$ index samples, chunk steps, and action dimensions, $a_{btd}$ is the normalized target, $e_b$ the embodiment of sample $b$, $m_{btd}$ masks padded dimensions and steps past the episode end, and $g_{bd}$ marks gripper dimensions (targets in $\{0,1\}$, logits $z_{btd}$). $\mathbf h_{b,q_t}$ is the hidden state at query $t$, $f_\phi$ the shared MLP, and $\mathrm{LN}_e$, $W^{\text{out}}_e$ the output layer of embodiment $e$.
+
+\paragraph{Data and training.} One checkpoint is trained on demonstrations from 15 embodiment configurations: single arms, a mobile manipulator, bimanual platforms, handheld grippers, and two humanoids (Fourier GR1 in simulation, Unitree G1 real and simulated). The data spans about 436,000 episodes and 2,400 hours, 47\% simulated by sample share, from sources including LIBERO~\citep{liu2023libero}, BridgeData~V2~\citep{walke2023bridgedata}, DROID~\citep{khazatsky2024droid}, RT-1~\citep{brohan2022rt1}, GR00T simulation data~\citep{nvidia2025gr00tn1}, and RoboTwin~2.0~\citep{chen2025robotwin2}. All weights are trained with AdamW for 92,000 updates at batch 512 (about 170 GPU-hours on eight MI325X GPUs).
+
+\paragraph{Evaluation.} LIBERO uses the 10 tasks of each suite with its 50 fixed initial states, agent-view and wrist images, and proprioception. RoboCasa-GR1 uses 24 tabletop tasks with 50 episodes each and an ego view. In both, the simulator waits for every query. The Orin timing uses the same device and runtime with the evaluated checkpoint and a LIBERO input at batch size 1. GR00T N1.7's LIBERO results are computed from the success counts in its repository (195, 197, 195, and 189 of 200 episodes), whose stated percentages differ slightly. StarVLA-$\alpha$ 2B is the generalist variant of its model-size ablation, trained jointly on LIBERO, SimplerEnv, RoboTwin~2.0, and RoboCasa-GR1.
+
+
+\section{Benchmark References}
+\label{app:benchrefs}
+
+This appendix lists the source of every benchmark used in this report, grouped by the section in which it appears.
+
+\paragraph{Text model (Table~\ref{tab:text}).} LiveClaw (LiveClawBench)~\citep{li2026liveclawbench}, Claw-Eval~\citep{claweval2026}, BrowseComp-Plus~\citep{chen2025browsecompplus}, WebArena-Verified, an audited release of all WebArena tasks~\citep{zhou2024webarena, servicenow2026webarenaverified}, EnterpriseOps-Gym~\citep{malay2026enterpriseops}, AutomationBench~\citep{shepard2026automationbench}, BFCL V4~\citep{patil2025bfcl}, ToolSandbox~\citep{lu2024toolsandbox}, MCP-Atlas~\citep{bandi2026mcpatlas}, $\tau^3$-bench~\citep{yao2024taubench, barres2025tau2, shi2026tauknowledge}, SWE-bench Verified~\citep{jimenez2024swebench}, SWE-bench Multilingual~\citep{swebenchmultilingual2025}, Terminal-Bench 2.1~\citep{terminalbench2026}, LiveCodeBench~\citep{jain2024livecodebench}, LiveCodeBench Pro~\citep{zheng2025lcbpro}, SciCode~\citep{tian2024scicode}, IFEval~\citep{zhou2023ifeval}, IFBench~\citep{pyatkin2025ifbench}, IFStruct~\citep{liquid2026ifstruct}, Multi-IF~\citep{he2024multiif}, GPQA~\citep{rein2024gpqa}, Humanity's Last Exam~\citep{phan2025hle}, AA-Omniscience~\citep{jackson2025aaomniscience}, AA-LCR~\citep{aa2025lcr}, and RULER~\citep{hsieh2024ruler}. The post-training analyses (Table~\ref{tab:mopd-teachers} and Figure~\ref{fig:posttrain_progress}) also use GSM8K~\citep{cobbe2021gsm8k}, GSM-Plus~\citep{li2024gsmplus}, MATH-500~\citep{lightman2023letsverify}, MATH Level~5~\citep{hendrycks2021math}, AIME and HMMT problems as evaluated by MathArena~\citep{dekoninck2026matharena}, OJBench~\citep{wang2025ojbench}, PinchBench~\citep{kilo2026pinchbench}, GDPval~\citep{patwardhan2026gdpval}, and MMLU-Pro~\citep{wang2024mmlupro}.
+
+\paragraph{Vision-language model (Tables~\ref{tab:vl}, \ref{tab:vl_full_a}, and~\ref{tab:vl_full_b}).} General and perception: MME~\citep{fu2023mme}, MMStar~\citep{chen2024mmstar}, SimpleVQA~\citep{cheng2025simplevqa}, SEED-Bench~\citep{li2024seedbench}, MMBench~\citep{liu2024mmbench}, MMMU~\citep{yue2024mmmu}, MMMU-Pro~\citep{yue2025mmmupro}, MM-Vet~\citep{yu2024mmvet}, MM-IFEval~\citep{ding2025mmifengine}, MuirBench~\citep{wang2025muirbench}, BLINK~\citep{fu2024blink}, CountBenchQA (based on CountBench~\citep{paiss2023countbench}), HallusionBench~\citep{guan2024hallusionbench}, POPE~\citep{li2023pope}, PerceptionBench~\citep{lin2026perceptionbench}, HR-Bench~\citep{wang2025hrbench}, ZoomBench~\citep{wei2026zooming}, V*Bench~\citep{wu2024vstar}, RealWorldQA~\citep{xai2024realworldqa}, and CV-Bench~\citep{tong2024cambrian}. Documents and OCR: DocVQA~\citep{mathew2021docvqa}, TextVQA~\citep{singh2019textvqa}, OCRBench~\citep{liu2024ocrbench}, OCRBench v2~\citep{fu2024ocrbenchv2}, ChartQA~\citep{masry2022chartqa}, InfographicVQA~\citep{mathew2022infographicvqa}, and CharXiv~\citep{wang2024charxiv}. Mathematics: LogicVista~\citep{xiao2024logicvista}, MATH-Vision~\citep{wang2024mathvision}, MathVista~\citep{lu2024mathvista}, We-Math~\citep{qiao2025wemath}, and DynaMath~\citep{zou2025dynamath}. Grounding and embodied reasoning: RefCOCO~\citep{kazemzadeh2014referitgame, yu2016refcoco}, RefCOCO-M~\citep{moondream2025refcocom}, Point-Bench~\citep{cheng2025pointarena}, RefSpatial-Bench~\citep{zhou2025roborefer}, EmbSpatial-Bench~\citep{du2024embspatial}, ERQA~\citep{team2025geminirobotics}, MindCube~\citep{yin2025mindcube}, SAT~\citep{ray2024sat}, RoboSpatial-Home~\citep{song2025robospatial}, Where2Place~\citep{yuan2024robopoint}, OpenEQA~\citep{majumdar2024openeqa}, and VSI-Bench~\citep{yang2025thinking}. GUI: ScreenSpot-Pro~\citep{li2025screenspotpro} and ScreenSpot-v2~\citep{wu2025osatlas}, which extends ScreenSpot~\citep{cheng2024seeclick}. Video: MVBench~\citep{li2024mvbench}, ActivityNet-QA~\citep{yu2019activitynetqa}, LVBench~\citep{wang2024lvbench}, MLVU~\citep{zhou2025mlvu}, MMVU~\citep{zhao2025mmvu}, MotionBench~\citep{hong2025motionbench}, Video-MME~\citep{fu2025videomme}, and Video-MMMU~\citep{hu2025videommmu}. Multilingual: MMMB and Multilingual MMBench~\citep{sun2025parrot}. Agentic: MM-ToolSandbox (partial)~\citep{ma2026mmtoolsandbox}.
+
+\paragraph{Audio and speech (Tables~\ref{tab:audio}, \ref{tab:codec_tts}, and~\ref{tab:codec_recon}).} Open ASR Leaderboard~\citep{open-asr-leaderboard}, FLEURS~\citep{conneau2023fleurs}, Seed-TTS-eval~\citep{anastassiou2024seedtts}, UTMOSv2~\citep{baba2024utmosv2}, VoiceBench~\citep{chen2024voicebench}, MMAR~\citep{ma2025mmar}, MMAU~\citep{sakshi2025mmau}, MMAU-Pro~\citep{kumar2026mmaupro}, MMSU~\citep{wang2026mmsu}, URGENT 2024~\citep{zhang2024urgent}, and LibriSpeech~\citep{panayotov2015librispeech}. The codec evaluation uses SQMOS~\citep{kumar2023torchaudio}, wideband PESQ~\citep{rix2001pesq}, ViSQOL~\citep{hines2015visqol}, and ECAPA2 speaker similarity~\citep{casanova2022yourtts, thienpondt2024ecapa2}.
+
+\paragraph{Omni-modal model (Tables~\ref{tab:omni-crossmodal-eval}--\ref{tab:omni-audio-eval}).} Daily-Omni~\citep{zhou2025dailyomni}, WorldSense~\citep{hong2025worldsense}, AV-SpeakerBench~\citep{nguyen2025avspeakerbench}, and OmniBench~\citep{li2024omnibench}. The vision and audio benchmarks are listed above.
+
+\paragraph{Decision models (Tables~\ref{tab:d1}, \ref{tab:d1_audio}, and~\ref{tab:d1_vision}).} Decision Index~\citep{decisionindex2026}, DecisionBench (Hanno Labs)~\citep{hannolabs2026decisionbench}, Decision Bench (decisionbench.ai)~\citep{decisionbenchai2026}, Fast Decisions~\citep{fastino2026fastdecisions}, JevBench~\citep{standhartinger2026jevbench}, ImajevBench~\citep{imajevbench2026}, WorkflowEvals~\citep{workflowevals2026}, and Typed Decisions~\citep{typeddecisions2026}. Vision decisions additionally use AI2D~\citep{kembhavi2016ai2d}, CountQA~\citep{tamarapalli2025countqa}, MMRB2~\citep{hu2025mmrb2}, MMVP~\citep{tong2024mmvp}, NaturalBench~\citep{li2024naturalbench}, VisualPuzzles~\citep{song2025visualpuzzles}, VisualWebBench~\citep{liu2024visualwebbench}, and VL-RewardBench~\citep{li2025vlrewardbench}. Spoken decisions use SLURP~\citep{bastianelli2020slurp}, Speech-MASSIVE~\citep{lee2024speechmassive}, FLEURS~\citep{conneau2023fleurs}, ESC-50~\citep{piczak2015esc}, and Belebele~\citep{bandarkar2024belebele}.

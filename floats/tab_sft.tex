@@ -1,0 +1,20 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+& \textbf{Full mix} & \textbf{High-quality mix} \\
+\midrule
+Sources & 296 & 155 \\
+Samples per epoch & 46M & 13M \\
+Epochs & 5 & 4 \\
+Context & 64K, then 128K & 192K \\
+Trained tokens & 1.31T & 437B \\
+Batch size (tokens) & 12.6M & 15.7M \\
+Learning rate & $1.8\times10^{-5}$, constant & $2\times10^{-5} \to 10^{-7}$, cosine \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{The two phases of SFT for \lfmtext{}.} Both phases use AdamW with $\beta_2 = 0.95$, a weight decay of 0.1, and gradient clipping at 1.0, on packed sequences with the loss on assistant turns only. The first phase warms up for 200 steps. Trained tokens include padding from sequence packing.}
+\label{tab:sft}
+\end{table}

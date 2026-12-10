@@ -1,0 +1,39 @@
+\begin{tikzpicture}[emb]
+  \embScene{images/embodied_scene_orch.jpg}{Isaac Sim, Franka}
+  \draw[orange!90!black, line width=0.6pt] (0.763,-0.202) circle (0.075);
+
+  \embInputPanel{Input at turn $k$}
+  \node[chip,      minimum width=2.05cm] at (4.5, 0.85) {Instruction $x$};
+  \node[chip,      minimum width=2.05cm, fill=black!8] at (4.5, 0.35) {Camera frame $I_k$};
+  \node[statechip, minimum width=2.05cm] at (4.5,-0.15) {Proprioception $s_k$};
+  \node[wchip,     minimum width=2.05cm] at (4.5,-0.65) {Last tool result $r_{k-1}$};
+
+  \embBackbone{LoRA, rank 32}
+
+  \node[newbox, minimum width=2.8cm, minimum height=0.5cm] (mon) at (7.5,1.98)
+       {\textbf{d1-2B skill monitor}\\ \embS Cancel decision and event class};
+  \draw[arr] (scene-top) |- node[note, pos=0.7, above] {Frames while a skill runs, 2.5\,Hz} (mon.west);
+
+  \draw[panel] (9.35,-0.95) rectangle (12.0,1.25);
+  \node[paneltitle] at (9.35,1.27) {Output $a_k$};
+  \node[wchip, text width=2.4cm, align=left, minimum height=0.56cm] at (10.675, 0.82) {\embS\textit{Thought:} \dots\ I take the knob by its front face \dots};
+  \node[outchip, text width=2.4cm, align=left, minimum height=0.56cm, font=\ttfamily\embF] (call) at (10.675, 0.1) {depth\_at(\$frame3,\\ \ \ [263, 500])};
+  \node[note] at (10.675,-0.6) {One tool call per turn};
+  \draw[arr] (8.9,0.15) -- (9.35,0.15);
+
+  \draw[panel] (12.45,-0.95) rectangle (16.4,1.25);
+  \node[paneltitle] at (12.45,1.27) {Tools};
+  \node[box, text width=3.3cm, minimum height=0.56cm] (skill) at (14.425, 0.82)
+       {\textbf{Skills} via motion planner\\ \embS pick, place, push, pull, gripper};
+  \node[box, text width=3.3cm, minimum height=0.56cm, draw=black!70, line width=0.7pt] (perc) at (14.425, 0.1)
+       {\textbf{Perception} $\rightarrow$ 3-D handle\\ \embS segment\_at, depth\_at};
+  \node[box, text width=3.3cm, minimum height=0.56cm, fill=black!3] (res) at (14.425,-0.6)
+       {\textbf{Result} $r_k$\\ \embS Status, checks, new frame};
+  \draw[arr] (call.east) -- (perc.west);
+  \draw[->, draw=black!40, dash pattern=on 1.2pt off 1.2pt] (call.east) -- ++(0.22,0) |- (skill.west);
+  \draw[arr] (perc.south) -- (res.north);
+
+  \draw[->, draw=embAlert, line width=0.7pt] (mon.east) -| node[note, right, text=embAlert, pos=0.75] {Cancel} (skill.north);
+
+  \embLoop{res.south}{Execute in the scene; the next turn observes $I_{k+1}$ and $r_k$}
+\end{tikzpicture}

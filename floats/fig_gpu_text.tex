@@ -1,0 +1,26 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[
+  group style={group size=3 by 1, horizontal sep=1.45cm},
+  width=0.335\linewidth, height=5.0cm,
+  tick label style={font=\scriptsize}, label style={font=\scriptsize}, title style={font=\scriptsize},
+  grid=major, grid style={black!8},
+]
+\nextgroupplot[xmode=log, log basis x=2, xlabel={Concurrent requests}, ylabel={Output tokens/s}, title={(a) Throughput, 1$\times$B300},
+  xtick={1,4,16,64,256,1024}, xticklabels={1,4,16,64,256,1024}, scaled y ticks=false, yticklabel style={/pgf/number format/fixed, /pgf/number format/1000 sep={,}},
+  legend to name=gputextlegend, legend columns=5, legend style={font=\scriptsize, draw=none, /tikz/every even column/.append style={column sep=8pt}}]
+\input{tables/gpu_text_plot}
+\nextgroupplot[xmode=log, ymode=log, xlabel={Request rate (req/s)}, ylabel={p95 latency (s)}, title={(b) 128 in / 64 out, 1$\times$B200},
+  xtick={10,20,50,100,200,500,1000}, xticklabels={10,20,50,100,200,500,1K}, ytick={0.1,0.2,0.5,1,2,5}, yticklabels={0.1,0.2,0.5,1,2,5}]
+\input{tables/lat_text_0}
+\nextgroupplot[xmode=log, ymode=log, xlabel={Request rate (req/s)}, title={(c) 1,024 in / 256 out, 1$\times$B200},
+  xtick={10,20,50,100,200}, xticklabels={10,20,50,100,200}, ytick={0.5,1,2,5,10,20}, yticklabels={0.5,1,2,5,10,20}]
+\input{tables/lat_text_1}
+\end{groupplot}
+\end{tikzpicture}
+
+\ref*{gputextlegend}
+\caption{\textbf{Serving performance of \lfmtext{} on data-center GPUs.} (a) Output throughput versus concurrency on one B300 (SGLang, BF16, 1,024 input / 256 output tokens, mean of 3 runs). (b, c) p95 end-to-end latency on one B200 under random traffic for two request shapes. \lfmtext{} is served with Liquid's RIPL and the baselines with vLLM, so these panels compare serving systems. Curves end where a model saturates or at the highest rate tested.}
+\label{fig:gpu_text}
+\end{figure}

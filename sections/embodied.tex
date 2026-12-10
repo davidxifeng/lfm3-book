@@ -1,0 +1,124 @@
+\subsection{Embodied Agents}
+\label{sec:embodied}
+
+Pre-trained vision-language models have become a common foundation for robot learning: they supply the grounding, spatial reasoning, and instruction following that robot data alone rarely covers. Across the robot control hierarchy, they now sequence skills, predict task-space trajectories, and generate motor commands. Section~\ref{sec:inspection} adapted \lfmvl{} to a specialized perception task. Here we explore three directions: a vision-language orchestrator (VLO) for skill sequencing, a vision-and-language navigation (VLN) model that predicts task-space paths, and a vision-language-action (VLA) model for low-level control.
+
+Running models on the robot itself keeps it working without a network connection, but limits them to the power budget of an embedded computer, which favors compact models. On such hardware, latency bounds how quickly the robot can react: a navigator must replan within a fraction of a second as people and vehicles move, and a manipulation policy must deliver its next action chunk before the current one ends. A shared compact backbone also gives all levels one toolchain and the same pre-trained visual grounding.
+
+We branch three models off the SFT checkpoint of \lfmvl{} (Section~\ref{subsec:vl_sft}), taken before vision RL and MOPD, one for each level of the control hierarchy (Table~\ref{tab:embodied_overview}). The VLO sequences and verifies skills (Section~\ref{sec:embodied_orch}), the VLN model plans local paths from language instructions (Section~\ref{sec:embodied_nav}), and the VLA model controls tabletop manipulation (Section~\ref{sec:embodied_manip}). All three are evaluated in simulation.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}l >{\raggedright\arraybackslash}p{4.9cm} >{\raggedright\arraybackslash}p{3.2cm} >{\raggedright\arraybackslash}p{2.9cm} r l@{}}
+\toprule
+Model & Input & Output per step & Adaptation & Episodes & Latency \\
+\midrule
+VLO & instruction, image, state, history & thought + tool call & LoRA (rank 32) & 18k & -- \\
+VLN & instruction, image history & points + trajectory & full + special tokens & 75k & 380\,ms \\
+VLA & instruction, 1--2 views, state & action chunks & full + 45M head & 436k & 49\,ms \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Embodied models built from the \lfmvl{} SFT checkpoint.} \emph{Episodes}: unique episodes in the training data, excluding non-robot VL samples. \emph{Latency}: end-to-end on a Jetson AGX Orin, TensorRT~\citep{nvidia2026tensorrt}, FP16 (Appendix~\ref{app:embodied}).}
+\label{tab:embodied_overview}
+\end{table}
+
+\subsubsection{Orchestration (VLO)}
+\label{sec:embodied_orch}
+
+Language models can plan over predefined robot skills~\citep{brohan2023can}, write programs that compose perception and control primitives~\citep{liang2023code}, and close the loop through textual feedback~\citep{huang2023innermonologue}. Recent hierarchical systems place a VLM above a low-level policy and direct it through language commands~\citep{shi2025hirobot,fang2025robix} or invoke it as one tool among many~\citep{geminirobotics2025gr15,chen2026volo}, while dedicated models detect execution failures~\citep{duan2025aha,gu2025safe}. VLMs with spatial grounding capabilities supply the pointing and localization these systems rely on~\citep{clark2026molmo2,tan2026robobrain25}. We train a 2B VLO that runs the act-observe-verify loop itself, and pair it with a decision model that monitors running skills and cancels them when execution fails (Figure~\ref{fig:embodied_orch}).
+
+\paragraph{Approach.} At each turn, the VLO receives the instruction, the interaction history, and an observation consisting of the camera image and the proprioceptive state: the gripper width and a holding flag, which is set when the gripper is commanded closed but its fingers stall open. It emits a short thought followed by exactly one tool call or a final message (Equation~\ref{eq:embodied_orch_policy} in Appendix~\ref{app:embodied_orch}), and each call returns its result as JSON. The VLO grounds objects itself by pointing: perception tools turn a predicted image point into a 3-D handle (\texttt{segment\_at}, \texttt{depth\_at}). Manipulation skills (\texttt{pick}, \texttt{place}, \texttt{push}, \texttt{pull}, \texttt{gripper}) take these handles rather than coordinates and run through the cuRobo motion planner~\citep{sundaralingam2023curobo} on a collision model built from a depth scan. Each skill returns a status and checks (such as the gripper--object gap), and the next turn's image lets the VLO verify each outcome. The VLO is \lfmvl{} with a rank-32 LoRA adapter, trained in 6.2 GPU-hours on 40,247 samples from simulated robot episodes and auxiliary tool-use and pointing data (Appendix~\ref{app:embodied_orch}). A running skill can be canceled by a proprioceptive rule that fires when the gripper loses its object, which we use in the main evaluation, or by a learned skill monitor.
+
+\begin{figure}[t]
+\centering
+\input{figures/embodied_orch}
+\caption{\textbf{Orchestration.} One logged turn for ``Open the drawer and put the red block into it'', after the first pull slipped off the drawer knob. The scene is the VLO's camera input; orange: the point it emits for a second grasp, which a perception tool turns into a 3-D handle. Results and the next frame return for verification; the d1-2B monitor can cancel running skills.}
+\label{fig:embodied_orch}
+\end{figure}
+
+\paragraph{Skill monitor.} A fine-tuned d1-2B (Section~\ref{sec:decision}) observes a running motion-planning skill at 2.5\,Hz and decides whether to cancel it. Its input is three frames (skill start, 0.5\,s ago, and now) and a state record that holds the skill call and phase, proprioception, and the target position measured by the perception tools, but no simulator state. In one forward pass the monitor answers whether to stop and what is happening, choosing among \textsf{as planned}, \textsf{dropped}, \textsf{target moved}, and \textsf{contact}. 
+It cancels the skill when its predicted probability of stopping reaches a threshold $\tau$ and the most likely outcome is not \textsf{as planned} (Equation~\ref{eq:embodied_orch_stop} in Appendix~\ref{app:embodied_orch}). The VLO then re-plans from the \texttt{canceled} status and the most recent frame.
+
+\paragraph{Results.} We evaluate on ten task families in Isaac Sim, spanning drawer tasks, relational selection, sorting and packing, inspection, recovery, and infeasible or ambiguous requests (Appendix~\ref{app:embodied_orch}). The VLO's aggregate success reaches 92\% of that of a scripted teacher with privileged simulator state on held-out Franka episodes, and 88\% on a UR10e arm unseen in training, both measured on the same episodes as the teacher. It handles 22 of 23 infeasible or ambiguous requests correctly, with 15 of 16 clarifications and all seven refusals. It also improves the mean score on nine embodied-reasoning benchmarks over the SFT checkpoint it starts from, without losing general vision-language performance. Combining the VLO with a skill monitor that detects slip, drag, and short-grip disturbances raises disturbed episode success from 8/20 to 18/20 on observed and from 3/18 to 13/18 on held-out seeds. The VLO and the monitor thus pair a deliberative planner with a fast execution monitor.
+
+\subsubsection{Navigation (VLN)}
+\label{sec:embodied_nav}
+
+Vision-and-language navigation asks a robot to reach a goal described in natural language, from step-by-step route instructions inside buildings~\citep{anderson2018r2r,ku2020rxr} to directions through city streets~\citep{chen2019touchdown,patel2026waytrace}. VLN-CE evaluates instruction following in continuous environments~\citep{krantz2020vlnce} using the Habitat simulation platform~\citep{savva2019habitat}. Scanned and synthetic indoor scenes support navigation training and evaluation~\citep{chang2017matterport3d,ramakrishnan2021hm3d,khanna2024hssd,deitke2022procthor}, while instruction-generation methods expand the available training data~\citep{tan2019envdrop,wang2023scalevln}. Several VLM-based navigators translate video observations into motion commands with predicted distances or rotation angles~\citep{zhang2024navid,cheng2025navila}, or into fixed-step discrete actions~\citep{wei2026streamvln}. Other navigation models predict waypoint trajectories using MLP regression heads~\citep{zhang2026navfom,zhang2026qwenrobotnav}, diffusion policies conditioned on predicted spatial targets~\citep{wei2025dualvln,bounhar2026robostralnav}, or autoregressive decoding of pointing tokens followed by residual-quantized trajectory codes~\citep{lightorigins2026lightnav}. Deployment systems can combine high-level language planning with lower-level navigation or locomotion policies~\citep{shah2022lmnav,cheng2025navila,patel2026waytrace}. We adopt LightNav-0's interface in the vocabulary of \lfmvl{} and target onboard inference (Figure~\ref{fig:embodied_nav}).
+
+\begin{figure}[t]
+\centering
+\input{figures/embodied_nav}
+\caption{\textbf{Navigation.} One decision at step 65 of R2R val-unseen episode 1600 (Matterport3D; the instruction ends ``stop on the left of the first dining chair''). Both cell tokens select the cell beside the chair (orange), and the residual codes decode to ten SE(2) waypoints (Equation~\ref{eq:embodied_nav} in Appendix~\ref{app:embodied_nav}), drawn on the current frame (left, blue; inset: cell grid) and top-down in the robot frame with one, two, and three codes.}
+\label{fig:embodied_nav}
+\end{figure}
+
+\paragraph{Approach.} The input is the instruction, the robot's body radius, and a history of sampled RGB frames tagged with their age, recent ones at higher resolution. Every decision, including the final one, is five tokens. The first is an affordance cell on a $48\times27$ image grid, which marks the farthest visible pose of the upcoming path, or one of four special tokens (rotate left, rotate right, stop, none). The second is the cell of the destination when it is in view, and the none token otherwise. The last three are residual codes that decode to a trajectory of ten waypoints, each a relative SE(2) pose in the frame of the previous waypoint (Equation~\ref{eq:embodied_nav} in Appendix~\ref{app:embodied_nav}). Consecutive waypoints are at least 0.25\,m or $15^\circ$ apart, so a forward trajectory spans about 2.5\,m. The decoding and its weighted feature space follow LightNav-0~\citep{lightorigins2026lightnav}, and we fit our own codebooks by residual $k$-means on expert trajectories. The 768 code tokens, 1,296 cell tokens, and four special tokens occupy 2,068 unused vocabulary rows, and no layer is added. Control follows the trajectory codes and remains continuous. A velocity controller turns the first moving waypoint into a command $(v,\omega)$ for one 0.1\,s step, and the model replans from the next observation, as a receding-horizon planner. The agent stops when the model emits the designated stop codes or a trajectory that stays within 5\,cm and $3^\circ$ of its start. All parameters are fine-tuned on 2.8M decisions from 74,600 simulated episodes, labeled by a clearance-aware expert planner, in 72 GPU-hours (Appendix~\ref{app:embodied_nav}).
+
+\paragraph{Results.} We evaluate on 1,000 sampled episodes from each val-unseen split of R2R-CE and RxR-CE (English) with continuous velocity control, a 500-step budget, and the strict protocol of Table~\ref{tab:embodied_nav} (Appendix~\ref{app:embodied_nav}): wall-sliding is disabled and an episode succeeds only if the agent stops by itself within 3\,m of the goal. Our model reaches 53.1\% success on R2R and 43.0\% on RxR (Table~\ref{tab:embodied_nav}). As a reference point, LightNav-0 with its released weights reaches 44.9\% and 23.9\% on the same episodes in the same harness. Under its own, more permissive protocol, the same harness reproduces LightNav's reported results (Appendix~\ref{app:embodied_nav}), so the comparison characterizes the strict setting rather than ranking the two models. On a Jetson AGX Orin with TensorRT in FP16, our model updates its waypoint trajectory at about 2.6\,Hz with the maximum input of 14 frames (380\,ms per query), without yet caching the encodings of frames shared by consecutive queries.
+
+\begin{table}[tb]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lr cccc cccc@{}}
+\toprule
+ & & \multicolumn{4}{c}{R2R-CE val-unseen} & \multicolumn{4}{c}{RxR-CE val-unseen (en)} \\
+\cmidrule(lr){3-6}\cmidrule(l){7-10}
+ & Params & SR$\uparrow$ & SPL$\uparrow$ & NE$\downarrow$ & OSR$\uparrow$ & SR$\uparrow$ & SPL$\uparrow$ & NE$\downarrow$ & OSR$\uparrow$ \\
+\midrule
+LightNav-0 (reference) & 4B & 44.9 & 43.4 & 5.39 & 46.2 & 23.9 & 23.0 & 9.02 & 25.8 \\
+\lfmvl{} (ours) & 1.9B & 53.1 & 42.8 & 4.83 & 64.6 & 43.0 & 31.9 & 6.63 & 56.4 \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Navigation on val-unseen.} Results use 1,000 episodes per split under a strict protocol: continuous control, no wall sliding, and success only on the agent's own stop (LightNav-0's evaluation enables sliding and credits a stop at the budget). SR: success rate; SPL: success weighted by path length; NE: final goal distance (m); OSR: oracle success rate.}
+\label{tab:embodied_nav}
+\end{table}
+
+\subsubsection{Manipulation (VLA)}
+\label{sec:embodied_manip}
+
+Vision-language-action (VLA) models ground low-level control in the visual and linguistic knowledge of a pre-trained VLM. RT-2 and OpenVLA emit actions as discrete tokens~\citep{zitkovich2023rt2,kim2024openvla}, which later work compresses with a frequency-space tokenizer~\citep{pertsch2025fast} or writes as plain text~\citep{goyal2025vla0}. Most recent generalists instead generate continuous action chunks with a flow-matching or diffusion action expert~\citep{black2024pi0,pi2025pi05,pi2026pi07,nvidia2025gr00tn1,nvidia2026gr00tn17}, while decoding a chunk in parallel with a simple regression head has proven fast and competitive~\citep{kim2025openvlaoft,ye2026starvla}. Pooled multi-embodiment data supports generalization across robots~\citep{oxe2023openx,octo2024,zheng2025xvla}, while smaller models~\citep{shukor2025smolvla,wang2025vlaadapter,reuss2025flower} and latency-hiding execution~\citep{black2025rtc} improve efficiency on the robot. We combine single-pass parallel decoding with multi-embodiment training in a 2B VLM (Figure~\ref{fig:embodied_manip}).
+
+\paragraph{Approach.} The prompt holds an embodiment tag, the instruction, the proprioceptive state, one or two $256\times256$ camera views (64 tokens each), and eight action-query tokens under the standard causal mask. The last-layer hidden states of the queries pass through a shared residual MLP (two blocks of width 4096) and a per-embodiment output layer, which gives 32 raw outputs for each of the eight chunk steps in one forward pass. Proprioception enters both as text, with each dimension discretized into 256 bins, and through a zero-initialized per-embodiment projection $W_e\mathbf s+\mathbf b_e$ added to the embedding of a placeholder token. Both paths are dropped together with probability 0.3 in training, which discourages over-reliance on proprioception. Continuous action dimensions are normalized per source to $[-1,1]$, gripper dimensions are binarized to open or closed, and all are padded to 32 dimensions. We train with an L1 loss on continuous dimensions, as in OpenVLA-OFT~\citep{kim2025openvlaoft}, and a binary cross-entropy on gripper logits, with padded dimensions and steps past the episode end masked (Equation~\ref{eq:embodied_manip} in Appendix~\ref{app:embodied_manip}). One checkpoint is trained on about 436,000 episodes from 15 embodiments, from single arms to humanoids, in about 170 GPU-hours (Appendix~\ref{app:embodied_manip}).
+
+\begin{figure}[t]
+\centering
+\input{figures/embodied_manip}
+\caption{\textbf{Manipulation.} One decision at step 200 of a LIBERO-Long rollout (scene: agent-view input). The embodiment (teal) adds the projected proprioceptive state $W_e\mathbf s$ at the placeholder token $\langle s\rangle$ and selects one of 15 output layers (Appendix~\ref{app:embodied_manip}); right, the next eight normalized actions (dark gripper: closed; padding masked). Dashed teal: new or repurposed parameters.}
+\label{fig:embodied_manip}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{3.1pt}
+\begin{tabular}{@{}llr ccccc c@{}}
+\toprule
+ & & & \multicolumn{5}{c}{LIBERO} & RoboCasa \\
+\cmidrule(lr){4-8}
+Model & Checkpoint & Params & Spatial & Object & Goal & Long & Avg. & GR1 \\
+\midrule
+SmolVLA~\citep{shukor2025smolvla} & LIBERO & 0.45B & 90.0 & 96.0 & 92.0 & 71.0 & 87.3 & -- \\
+StarVLA-$\alpha$~\citep{ye2026starvla} & 4 benchmarks & 2B & -- & -- & -- & -- & 97.8 & 50.7 \\
+GR00T N1~\citep{nvidia2025gr00tn1} & GR1 & 2.2B & -- & -- & -- & -- & -- & 49.3 \\
+$\pi_{0.5}$~\citep{pi2025openpi} & LIBERO & 3.3B & 98.8 & 98.2 & 98.0 & 92.4 & 96.9 & -- \\
+GR00T N1.7~\citep{nvidia2026gr00tn17} & per suite; GR1 & 3B & 97.5 & 98.5 & 97.5 & 94.5 & 97.0 & 44.5 \\
+OpenVLA-OFT~\citep{kim2025openvlaoft} & per suite & 7B & 97.6 & 98.4 & 97.9 & 94.5 & 97.1 & -- \\
+\midrule
+\lfmvl{} (ours) & 15 embodiments & 1.96B & 97.6 & 98.2 & 97.6 & 91.2 & 96.2 & 45.7 \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Manipulation success rates (\%).} \emph{Checkpoint}: final training data (one checkpoint per LIBERO suite where marked); several baselines start from broader robot pre-training. Published results, 10--200 evaluation episodes per task (ours: 50); GR00T N1 uses 300 GR1 demonstrations per task; StarVLA-$\alpha$ 2B: size ablation.}
+\label{tab:embodied_manip}
+\end{table}
+
+\paragraph{Results.} Our single checkpoint is evaluated on the Franka arm of LIBERO and the GR1 humanoid of RoboCasa, changing only the embodiment selection, with 50 episodes per task. As is common, the training mixture includes the training splits of both benchmarks. We evaluate the model without real-time chunking~\citep{black2025rtc}. The model reaches 96.2\% average success on the four LIBERO suites~\citep{liu2023libero} and 45.7\% on the 24 RoboCasa-GR1 tabletop tasks~\citep{nvidia2025gr00tn1,nasiriany2024robocasa}. Most published models in Table~\ref{tab:embodied_manip} (0.45B to 7B parameters) are fine-tuned for a single benchmark or suite. Trained for 15 embodiments, against five for the StarVLA-$\alpha$ generalist, in about 170 GPU-hours and from a VLM without prior action training, our checkpoint comes within 1.6 points of the 2--7B models on LIBERO and lies within the published range on RoboCasa-GR1. On a Jetson AGX Orin with TensorRT in FP16, the model produces an action chunk in under 50\,ms, well within the 0.4\,s that a chunk takes to execute.
+
+\subsubsection{Summary and Outlook}
+\label{sec:embodied_summary}
+
+With compute-efficient training from one SFT checkpoint, \lfmvl{} becomes a VLO, a VLN, and a VLA model, early evidence that a compact VLM is a practical starting point across the robot control hierarchy. Next steps include composing the three models with the VLO calling the other two as tools, training the VLO on feedback from the levels below, and scaling the VLA.

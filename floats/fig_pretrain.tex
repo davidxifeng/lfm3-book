@@ -1,0 +1,19 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  stage/.style={rectangle, rounded corners=3pt, draw=liquidpurple, line width=0.6pt, align=center, minimum height=1.25cm},
+  arrow/.style={-{Stealth[length=1.6mm]}, line width=0.5pt},
+]
+\node[stage, fill=liquidpurple!6,  minimum width=3.4cm] (s1) at (0,0)    {\textbf{Web \& synthetic}\\$\sim$15T tokens, 4K ctx};
+\node[stage, fill=liquidpurple!14, minimum width=2.9cm] (s2) at (3.55,0) {\textbf{Code, math, science}\\3T tokens, 4K ctx};
+\node[stage, fill=liquidpurple!26, minimum width=2.9cm] (s3) at (6.75,0) {\textbf{Curated agentic data}\\3T tokens, 32K ctx};
+\node[stage, fill=liquidpurple!38, minimum width=2.1cm] (s4) at (9.45,0) {\textbf{Extension}\\500B, 128K};
+\node[stage, fill=liquidpurple!50, minimum width=2.1cm] (s5) at (11.75,0) {\textbf{Extension}\\50B, 256K};
+\draw[arrow] (s1) -- (s2); \draw[arrow] (s2) -- (s3); \draw[arrow] (s3) -- (s4); \draw[arrow] (s4) -- (s5);
+\draw[decorate, decoration={brace, amplitude=5pt, mirror}, line width=0.5pt] ($(s1.south west)+(0,-0.12)$) -- ($(s2.south east)+(0,-0.12)$) node[midway, below=6pt] {main pre-training ($\sim$18T)};
+\draw[decorate, decoration={brace, amplitude=5pt, mirror}, line width=0.5pt] ($(s3.south west)+(0,-0.12)$) -- ($(s5.south east)+(0,-0.12)$) node[midway, below=6pt] {mid-training ($\sim$3.5T)};
+\end{tikzpicture}
+\caption{\textbf{Pre-training stages of \base{}.} Token counts are approximate, and the stages sum to about 22T tokens. Box widths are not to scale.}
+\label{fig:pretrain}
+\end{figure}

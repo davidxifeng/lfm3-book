@@ -1,0 +1,16 @@
+\section{Specialization Case Studies}
+\label{sec:specialization}
+
+LFM3 models are meant to be starting points for task-specific models. Every 2B-class checkpoint can be fine-tuned on a single GPU, and we release recipes for supervised fine-tuning, preference optimization, GRPO-style RL~\citep{shao2024deepseekmath}, and continued pre-training with TRL and Transformers. This section describes experiments in which \lfmvl{} is adapted to narrow tasks. They are case studies, not controlled benchmarks, and each uses one training configuration. The inspection study compares with the original model and a frontier API model. The embodied studies compare with a scripted teacher for orchestration and with published systems for navigation and manipulation.
+
+\subsection{Industrial Inspection}
+\label{sec:inspection}
+
+We fine-tune \lfmvl{} to find and classify defects in drone photographs of wind-turbine blades, using about 3,000 public images from the WTBs2025 dataset~\citep{zhang2025wtbs2025}. Training combined SFT and GRPO and took a few hours on one NVIDIA A100. The prompt asks the model to detect every surface defect on the blade and restricts it to nine types: oil leakage, paint cracks, localized damage, lightning strikes, surface stains, erosion, coating detachment, protective film damage, and pinholes. The model must return a JSON list of labeled bounding boxes with coordinates normalized to 0--1000, or an empty list if there is no defect. A defect counts as found when a box of the correct type overlaps it by at least 50\%.
+
+On about 1,400 held-out images, the original \lfmvl{} and GPT-6 Luna each identify the defect type correctly in fewer than 10\% of images. After fine-tuning, \lfmvl{} reaches 67\% classification accuracy, and its detection F1 rises from 0.003 to 0.11, against 0.01 for GPT-6 Luna. Figure~\ref{fig:wtb} shows examples. GPT-6 Luna often places a box near the defect but gives it the wrong type, for instance labeling lightning strikes as paint cracks and localized damage. The fine-tuned model usually predicts the correct type, and it can still answer free-form questions about an image, for example by writing a short inspection finding with the defect type, the visual evidence, and its location.
+
+\input{floats/fig_wtb}
+
+\input{sections/embodied}
+

@@ -1,0 +1,24 @@
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}lc>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Domain} & \textbf{Share} & \textbf{Tasks and verification} \\
+\midrule
+Instruction following & 21\% & Requests with format, length, and content constraints, checked by code \\
+Math & 13\% & Problems with a reference answer, checked by rule or an LLM judge, and proofs graded by rubric \\
+Code & 12\% & Programs run against unit tests, and output prediction for given code \\
+Long context & 9\% & Questions over long documents and over haystacks with planted answers \\
+Structured output & 8\% & Writing documents to a JSON schema and extracting records from documents \\
+Logic & 8\% & Generated puzzles, checked by the generator's grader \\
+Knowledge & 7\% & Multiple-choice and open questions, and questions to decline when unsure \\
+SQL & 7\% & Questions over a database, checked by comparing query results \\
+Science & 6\% & Science and medicine questions, mostly graded by an LLM judge against a rubric \\
+Tool use & 5\% & Deciding whether and how to call a tool at the next step of a conversation \\
+Tabular data & 5\% & Questions over flat and hierarchical tables \\
+\bottomrule
+\end{tabularx}
+\caption{\textbf{Mixed RL data.} Share of training prompts per domain, rounded.}
+\label{tab:mixed_rl_data}
+\end{table}

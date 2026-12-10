@@ -1,0 +1,145 @@
+\RequirePackage{fancyhdr}
+\RequirePackage{graphicx}
+\RequirePackage{xcolor}
+\RequirePackage{geometry}
+\RequirePackage{titlesec}
+\RequirePackage{hyperref}
+\RequirePackage{tikz}
+\RequirePackage{tcolorbox}
+\usepackage{array} %
+
+\RequirePackage[authoryear, sort&compress, round]{natbib} 
+
+\RequirePackage{amsmath}
+\RequirePackage{amsthm}  
+\RequirePackage{amssymb}
+\RequirePackage{color}
+\RequirePackage{mathtools} 
+\RequirePackage{multirow}
+\RequirePackage[labelsep=colon]{caption}
+\RequirePackage{mathpazo}
+\RequirePackage{algorithm}
+\RequirePackage{booktabs}
+\RequirePackage{adjustbox}
+\RequirePackage{subcaption}
+\RequirePackage{tabularx}
+\RequirePackage{wrapfig}
+
+\usepackage[bottom]{footmisc} %
+
+\geometry{letterpaper, margin=1in}
+
+\makeatletter
+\providecommand{\shorttitle}{}%
+\AtBeginDocument{%
+  \ifx\shorttitle\@empty
+    \gdef\shorttitle{\@title}%
+  \fi
+}
+\makeatother
+
+\setlength{\headheight}{16pt}
+\setlength{\headsep}{18pt}
+
+\setlength{\footskip}{28pt}  %
+
+\renewcommand{\footrulewidth}{0.4pt}
+\renewcommand{\footrule}{%
+  \vspace{16pt}%
+  \hrule width\headwidth height\footrulewidth
+  \vspace{8pt}%
+}
+
+\renewcommand{\footrulewidth}{0.4pt}
+
+\fancypagestyle{liquidheader}{
+  \fancyhf{} %
+
+  \fancyhead[L]{\textbf{\shorttitle}}
+
+  \fancyfoot[R]{\thepage}
+
+  \renewcommand{\headrulewidth}{0.4pt}
+}
+
+\fancypagestyle{plain}{
+  \fancyhf{} %
+
+  \fancyhead[L]{%
+    \raisebox{-.1\height}{\includegraphics[height=0.7cm]{images/logo_liquid.png}}%
+    \hspace{0.6em}\textbf{\shorttitle}
+  }
+
+  \fancyfoot[R]{\thepage}
+
+  \renewcommand{\headrulewidth}{0.4pt}
+}
+
+\pagestyle{liquidheader}
+
+\newtcolorbox{abstractbox}{
+  colback=liquidpurple!10,
+  colframe=liquidpurple!40,
+  boxrule=0pt,
+  arc=4mm,
+  left=5mm, right=5mm, top=3mm, bottom=3mm
+}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=liquidpurple,
+  urlcolor=liquidpurple,
+  citecolor=liquidpurple
+}
+
+\renewcommand{\thefootnote}{\arabic{footnote}}
+
+\renewcommand{\figurename}{\textbf{Fig.}}
+\renewcommand{\tablename}{\textbf{Table}}
+\renewcommand{\thetable}{\arabic{table}}
+\renewcommand{\thefigure}{\arabic{figure}}
+\makeatletter
+\renewcommand{\fnum@table}{\textbf{\tablename~\thetable}}
+\renewcommand{\fnum@figure}{\textbf{\figurename~\thefigure}}
+\makeatother
+
+\newtheorem{definition}{Definition}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{remark}{Remark}
+\newtheorem{corollary}{Corollary}
+\newtheorem{example}{Example}
+
+\newcommand{\norm}[1]{\left\lVert#1\right\rVert}
+\newcommand{\act}[1]{\xlongrightarrow{#1}}       
+\newcommand{\eps}{\varepsilon}
+
+\newcommand{\calA}{{\mathcal{A}}}
+\newcommand{\calR}{{\mathcal{R}}}
+\newcommand{\calX}{{\mathcal{X}}}
+\newcommand{\calP}{{\mathcal{P}}}
+\newcommand{\calQ}{{\mathcal{Q}}}
+\newcommand{\calI}{{\mathcal{I}}}
+\newcommand{\calG}{{\mathcal{G}}}
+\newcommand{\calS}{{\mathcal{S}}}
+\newcommand{\calT}{{\mathcal{T}}}
+\newcommand{\calH}{{\mathcal{H}}}
+\newcommand{\calU}{{\mathcal{U}}}
+\newcommand{\calO}{{\mathcal{O}}}
+\newcommand{\calD}{\mathcal{D}}
+\newcommand{\ods}[1]{\mathds{1}_{\{#1\}}}
+\newcommand{\RE}{\mathbb{R}}
+
+\newcommand{\beginsupplement}{%
+        \setcounter{table}{0}
+        \renewcommand{\thetable}{S\arabic{table}}%
+        \setcounter{algorithm}{0}
+        \renewcommand{\thealgorithm}{S\arabic{algorithm}}%
+        \setcounter{equation}{0}
+        \renewcommand{\theequation}{S\arabic{equation}}%
+        \setcounter{figure}{0}
+        \renewcommand{\thefigure}{S\arabic{figure}}%
+        \setcounter{section}{0}
+        \renewcommand{\thesection}{S\arabic{section}}%
+     }

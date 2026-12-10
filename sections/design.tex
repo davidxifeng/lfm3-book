@@ -1,0 +1,29 @@
+\section{Hardware-in-the-Loop Search}
+\label{sec:search}
+\label{subsec:search}
+
+LFM2 was designed with an automated hardware-in-the-loop search~\citep{liquid2025lfm2}. The search first compiles each candidate architecture to the runtimes used in deployment and measures its speed and peak memory on the target devices. Candidates that exceed the speed or memory budget are dropped. The remaining ones are trained at proxy scale, evaluated on downstream tasks, and compared on the trade-off between quality, speed, and memory. The process is iterated, with each round's best candidates informing the next. For LFM2 the search was applied to the language backbone, and the multimodal models combined that backbone with established pre-trained components. For LFM3 we applied the search to every part of the stack that runs on the device: the language backbone, the vision encoder, the audio encoder, and the speech output path, which pairs the parallel depth decoder with the LiquidCodec speech codec.
+
+\paragraph{Objective.} The target workload for the backbone shifted from short and medium-length assistant conversations toward agents, which need more capability per parameter and fast inference over long contexts filled with tool outputs, retrieved documents, and multi-turn traces. For the multimodal components, the main costs are encoder compute on the time-to-first-token path, the number of tokens each component adds to the backbone's context, latency and memory on streaming audio, and faster-than-real-time speech decoding (Section~\ref{sec:components}). 
+
+\paragraph{Hardware coverage.} The LFM2 search measured candidates on the CPUs of one phone and one laptop. For LFM3, the search measured candidates on 14 device and backend combinations, which include two phones (Samsung Galaxy S26 Ultra and OnePlus 15), a Raspberry Pi 5, two laptops (Apple M4 Max and AMD Ryzen AI), Arm and x86 cloud CPUs, GPUs, and the Qualcomm Hexagon NPU. With accelerators in the loop, an operator that is fast on one backend but poorly supported on another is penalized.
+
+\paragraph{Search targets.} Table~\ref{tab:search} lists the four search targets and the designs that were selected. Although each target has its own inputs and constraints, the searches for the backbone, the two encoders, and the codec arrived at the same pattern: gated short convolutions in most layers, with a smaller number of attention layers for longer-range context. The depth decoder, which only attends across the 12 codes of one frame, uses attention layers without convolutions. Sections~\ref{sec:arch} and~\ref{sec:components} describe the selected designs in detail.
+
+\begin{table}[!htb]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{l l X}
+\toprule
+\textbf{Search target} & \textbf{Used by} & \textbf{Selected design} \\
+\midrule
+Language backbone (\S\ref{sec:arch}) & all models & 24 layers: 13 gated short convolutions ($k{=}7$), 5 sliding-window GQA layers ($W{=}256$), 6 global GQA layers with partial RoPE, head-wise output gates, sandwich normalization \\
+Vision encoder (\S\ref{subsec:venc}) & VL, Omni, d1 models & 14 layers: 8 gated depthwise 2D convolutions ($3\times3$), 6 bidirectional GQA layers with 2D RoPE, joint embedding of frame pairs, 164M parameters \\
+Audio encoder (\S\ref{subsec:aenc}) & Audio, Omni, d1-Omni & stride-8 convolutional downsampler and 17 layers: 10 gated short convolutions ($k{=}3$), 7 causal attention layers with a 2.56\,s window \\
+Speech output (\S\S\ref{subsec:speechgen}--\ref{subsec:depth}) & Audio, Omni & LiquidCodec: symmetric causal encoder and decoder, each 8 LFM3 layers (5 gated short convolutions, 3 attention layers), 12 grouped-FSQ codebooks at 12.5\,Hz, 74M parameters; parallel depth decoder with 3 bidirectional layers that fills in the 12 codes of a frame in three passes \\
+\bottomrule
+\end{tabularx}
+\caption{\textbf{Hardware-in-the-loop search targets in LFM3} and the designs selected for each.}
+\label{tab:search}
+\end{table}

@@ -1,0 +1,20 @@
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{l l l}
+\toprule
+\textbf{Repository} & \textbf{Language-model files} & \textbf{Projector (\texttt{mmproj}) files} \\
+\midrule
+LFM3-1.7B-GGUF      & \textbf{QAD-Q4\_0}, NVFP4, Q4\_K\_M, Q5\_K\_M, Q6\_K, Q8\_0, BF16, F16 & -- \\
+LFM3-VL-2B-GGUF     & \textbf{QAD-Q4\_0}, Q4\_K\_M, Q5\_K\_M, Q6\_K, Q8\_0, BF16, F16 & Q8\_0, BF16, F16 \\
+LFM3-Omni-2B-GGUF   & Q4\_0, Q4\_K\_M, Q8\_0, BF16, F16 & Q4\_0, Q4\_K\_M, Q8\_0, BF16, F16 \\
+LFM3-Audio-2B-GGUF  & Q4\_0, Q4\_K\_M, Q8\_0, BF16, F16 & Q4\_0, Q4\_K\_M, Q8\_0, BF16, F16 \\
+d1-2B-GGUF               & Q4\_0, Q4\_K\_M, Q8\_0, BF16, F16 & Q8\_0, BF16, F16 \\
+d1-Omni-2B-GGUF          & Q8\_0, BF16 & Q8\_0, BF16 \\
+\bottomrule
+\end{tabular}}
+\caption{\textbf{GGUF quantization types per repository.} Files in bold are quantization-aware distillation (QAD) checkpoints. }
+\label{tab:gguf}
+\end{table}

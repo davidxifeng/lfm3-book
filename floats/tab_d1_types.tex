@@ -1,0 +1,19 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{l l l}
+\toprule
+\textbf{Type} & \textbf{Question} & \textbf{Answer} \\
+\midrule
+yes/no & binary question & $P(\text{yes})$ \\
+choice & one of named options & choice, confidence, per-option probabilities \\
+choice (multiple) & any of named options & selected options, per-option $P(\text{yes})$ \\
+score & one of 2--10 ordered levels & median level, confidence, probabilities \\
+text, number, date & value to read from the state & value, source span, $P(\text{found})$ \\
+number with range & estimate on a grid & median, (p10, p90) interval \\
+box, boxes & one object, or every instance (up to 16) & box coordinates or boxes and count, $P(\text{found})$ \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Question types supported by the d1 models.} A value or box with $P(\text{found})<0.5$ is reported as missing.}
+\label{tab:d1_types}
+\end{table}

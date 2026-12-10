@@ -1,0 +1,8 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\resizebox{\linewidth}{!}{\input{tables/edge_text}}
+\caption{\textbf{Edge inference of \lfmtext{}} with \texttt{llama.cpp} (Q4\_0 weights, 32K context, batch size 1, 100 generated tokens, GPU offload). Prefill and decode in tokens/s, peak memory in GB. Best per column in bold. The last row gives the advantage of \lfmtext{} over the best baseline on each metric (throughput ratio for prefill and decode, and baseline-to-\lfmtext{} ratio for memory). On the AMD device, peak memory is the sum of the host and GPU peaks from the same run, which can slightly overstate usage. On Apple devices, it is the process footprint, which includes Metal allocations.}
+\label{tab:edge_text}
+\end{table}

@@ -1,0 +1,53 @@
+\begin{tabular}{lcccc@{\hspace{10pt}}ccccc}
+\toprule
+& \multicolumn{4}{c}{\textbf{LFM3-1.7B}} & & & & & \\
+\cmidrule(lr){2-5}
+\textbf{Benchmark} & SFT & Mixed RL & MOPD & \makecell{\textbf{Agentic RL}\\\textbf{(final)}} & \makecell{LFM2.5\\2.6B} & \makecell{MiniCPM5\\2B} & \makecell{Gemma 4\\E4B} & \makecell{Qwen3.5\\4B} & \makecell{Qwen3.5\\9B} \\
+\# Params & \multicolumn{4}{c}{1.7B} & 2.6B & 2.5B & 8B & 4.7B & 9.7B \\
+\midrule
+\multicolumn{10}{l}{\textit{Agents}} \\
+LiveClaw & 22.01 & 36.36 & 42.78 & \textbf{45.60} & 14.70 & 30.37 & 20.36 & 19.94 & \underline{35.77} \\
+Claw-Eval General (EN), avg. & 58.81 & 64.85 & 68.16 & \textbf{68.64} & 62.63 & 60.74 & 56.14 & 61.96 & \underline{66.53} \\
+Claw-Eval General (EN), pass\textasciicircum{}3 & 23.36 & 41.12 & 46.73 & \underline{51.40} & 37.52 & 34.58 & 22.43 & 42.99 & \textbf{51.87} \\
+BrowseComp-Plus (OpenClaw subset) & 15.67 & 37.67 & 37.33 & \underline{37.00} & 26.33 & 16.83 & 21.00 & 24.67 & \textbf{38.00} \\
+WebArena-Verified & 23.09 & 33.07 & 34.36 & \textbf{38.42} & 3.02 & 9.11 & 17.06 & 21.92 & \underline{28.94} \\
+EnterpriseOps-Gym & 8.09 & 14.18 & 26.66 & \underline{28.20} & 7.94 & 13.41 & 9.86 & 25.96 & \textbf{28.97} \\
+AutomationBench (public) & 25.03 & 37.15 & 39.73 & \textbf{41.29} & 0.94 & 4.71 & 1.92 & 8.67 & \underline{15.10} \\
+\midrule
+\multicolumn{10}{l}{\textit{Tool use}} \\
+BFCL V4 & 58.52 & 68.22 & 70.48 & \textbf{71.39} & 55.89 & 62.65 & 48.25 & 55.12 & \underline{62.83} \\
+ToolSandbox & 66.38 & 76.34 & 80.99 & \textbf{80.36} & \underline{78.04} & 68.16 & 69.27 & 75.40 & 76.41 \\
+MCP-Atlas & 12.70 & 21.17 & 27.36 & 32.57 & 16.45 & 26.38 & 6.19 & \underline{41.37} & \textbf{42.67} \\
+$\tau^3$-bench (4 domains), avg. & 51.73 & 56.36 & 68.19 & \underline{68.01} & 56.77 & \textbf{69.44} & 33.53 & 65.98 & 67.11 \\
+\midrule
+\multicolumn{10}{l}{\textit{Agentic coding}} \\
+SWE-bench Verified (OpenCode) & 21.80 & 37.80 & 37.20 & \underline{43.40} & 18.00 & 34.80 & 0.50 & 41.20 & \textbf{51.20} \\
+SWE-bench Multilingual (OpenCode) & 10.00 & 19.00 & 19.67 & 23.00 & 8.00 & 15.67 & 0.67 & \underline{23.33} & \textbf{35.00} \\
+Terminal-Bench 2.1 (OpenCode) & 2.25 & 7.12 & 7.87 & 12.92 & 0.00 & 5.62 & 0.00 & \underline{13.48} & \textbf{17.98} \\
+\midrule
+\multicolumn{10}{l}{\textit{Coding}} \\
+LiveCodeBench v6 & 52.23 & 68.39 & 74.03 & \textbf{73.46} & 60.57 & 70.52 & \underline{71.00} & 61.99 & 69.86 \\
+LiveCodeBench Pro 25Q2 & 12.58 & 6.29 & 30.54 & \underline{31.74} & 19.16 & 29.34 & 29.94 & 24.25 & \textbf{34.43} \\
+SciCode & 19.79 & 29.51 & 30.21 & \underline{28.47} & 16.32 & 27.78 & 25.00 & 23.02 & \textbf{31.60} \\
+\midrule
+\multicolumn{10}{l}{\textit{Instruction following}} \\
+IFEval & 87.68 & 96.92 & 96.57 & \textbf{96.66} & \underline{95.39} & 87.83 & 90.02 & 92.52 & 92.08 \\
+IFBench & 48.16 & 72.45 & 71.16 & \textbf{73.03} & 60.48 & \underline{62.08} & 44.56 & 38.16 & 48.84 \\
+IFStruct & 61.80 & 94.75 & 95.35 & \textbf{93.72} & 82.18 & 72.65 & 78.45 & 87.05 & \underline{89.20} \\
+Multi-IF & 75.23 & 88.54 & 89.23 & \textbf{89.10} & \underline{84.80} & 73.19 & 81.03 & 80.32 & 84.44 \\
+\midrule
+\multicolumn{10}{l}{\textit{Knowledge}} \\
+GPQA Diamond & 54.04 & 61.41 & 62.83 & 63.37 & 57.78 & 65.15 & 57.88 & \underline{75.76} & \textbf{80.40} \\
+Humanity's Last Exam (no tools) & 6.54 & 7.41 & 8.06 & 7.17 & 5.88 & 8.20 & 4.77 & \underline{12.84} & \textbf{16.41} \\
+Humanity's Last Exam (with tools) & 5.28 & 10.33 & 9.87 & \underline{13.90} & 9.60 & 11.50 & 6.00 & 11.60 & \textbf{17.50} \\
+AA-Omniscience index (public) & -63.17 & -18.67 & -19.50 & \textbf{0.50} & -33.17 & \underline{-5.00} & -15.33 & -57.17 & -28.00 \\
+\quad accuracy & 9.67 & 12.00 & 11.67 & 7.07 & 8.75 & 9.13 & 9.83 & \textbf{15.67} & \underline{13.17} \\
+\quad non-hallucination rate & 19.37 & 65.15 & 64.72 & \textbf{92.93} & 53.69 & \underline{84.44} & 72.09 & 13.64 & 52.59 \\
+\midrule
+\multicolumn{10}{l}{\textit{Long context}} \\
+AA-LCR & 35.84 & 52.22 & 54.33 & \underline{52.83} & 6.00 & 49.34 & 39.33 & 52.67 & \textbf{62.00} \\
+RULER (128K) & 47.77 & 60.55 & 67.47 & 65.56 & 1.15 & 37.96 & 18.82 & \underline{84.63} & \textbf{87.11} \\
+\midrule
+\textbf{Average} (29 scores) & 30.08 & 43.37 & 46.69 & \textbf{49.37} & 31.55 & 39.19 & 31.74 & 39.27 & \underline{47.24} \\
+\bottomrule
+\end{tabular}

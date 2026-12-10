@@ -1,0 +1,73 @@
+\section{Backbone Architecture}
+\label{sec:arch}
+
+The search described in Section~\ref{sec:search} kept gated short convolutions as the most common operator, at 13 of 24 layers. To add capability without slowing down long-context inference, we replaced some convolution layers with sliding-window attention (SWA), which gave the best trade-off between quality and speed among the sub-quadratic sequence operators~\citep{fichtl2026challenging} that we compared. We kept the other changes described below, namely head-wise attention gates, partial rotary position embeddings (RoPE), and sandwich normalization, only where they improved quality or stability without a meaningful cost in speed. Normalized by parameter count, \lfmtext{} decodes as fast as LFM2-1.2B on short prompts and about 25\% faster with 8K tokens in context, averaged over seven CPU and on-device GPU targets from a Raspberry Pi 5 to cloud CPUs (\texttt{llama.cpp}, Q4\_0, batch size 1). 
+
+\subsection{Tri-Hybrid Backbone}
+\label{subsec:backbone}
+
+\input{floats/fig_layout}
+
+\paragraph{Layout.} The backbone has 24 layers (Figure~\ref{fig:layout}). Each layer applies a sequence operator followed by a SwiGLU feed-forward network (FFN)~\citep{shazeer2020glu}. There are three operators: gated short convolutions in 13 layers, sliding-window GQA in 5, and global GQA in 6. Convolutions occupy the first two positions and every second position after them, so no two attention layers are adjacent. The attention layers alternate between global and sliding-window attention.
+
+\paragraph{Gated short convolution.} The convolution operator is the LFM2 block~\citep{liquid2025lfm2} with a longer kernel. For an input sequence $\mathbf{h}\in\mathbb{R}^{L\times d}$,
+\begin{equation}
+(\mathbf{B},\mathbf{C},\tilde{\mathbf{h}})=\mathrm{Linear}_{\text{in}}(\mathbf{h}),\qquad
+\mathbf{z}=\mathrm{Conv}_k(\mathbf{B}\odot\tilde{\mathbf{h}}),\qquad
+\mathbf{o}=\mathrm{Linear}_{\text{out}}(\mathbf{C}\odot\mathbf{z}),
+\end{equation}
+where $\mathrm{Linear}_{\text{in}}:\mathbb{R}^d\to\mathbb{R}^{3d}$ is applied at every position, $\mathrm{Conv}_k$ is a causal depthwise convolution with kernel size $k$, and $\odot$ is element-wise multiplication. LFM3 uses $k=7$, up from $k=3$ in LFM2. During decoding, each convolution layer caches only its last $k-1=6$ inputs.
+
+\paragraph{Attention.} Both attention types are grouped-query attention~\citep{ainslie2023gqa} with $H=16$ query heads, $G=4$ key-value heads, and head dimension $d_h=128$. Queries and keys are normalized per head with RMSNorm (QK-Norm)~\citep{dehghani2023scaling}. Let $\mathbf{x}_t$ be the normalized input of the layer at position $t$, and let $g(h)$ be the key-value group of query head $h$. Head $h$ computes
+\begin{equation}
+\mathbf{a}_t^{(h)}=\sum_{s\in\mathcal{S}(t)}\operatorname{softmax}_s\!\left(\frac{\big(R_t\,\mathbf{q}_t^{(h)}\big)^{\!\top}R_s\,\mathbf{k}_s^{(g(h))}}{\sqrt{d_h}}\right)\mathbf{v}_s^{(g(h))},
+\qquad
+\mathcal{S}(t)=\begin{cases}\{s : s\le t\} & \text{global},\\ \{s : t-W< s\le t\} & \text{sliding window},\end{cases}
+\end{equation}
+with window $W=256$ and the RoPE rotation matrices $R_t$~\citep{su2024roformer}.
+
+\paragraph{Head-wise gated attention.} Before the output projection, the output of each head is scaled by a scalar sigmoid gate computed from the layer input:
+\begin{equation}
+\mathbf{o}_t=W_O\big[\,\gamma_t^{(1)}\mathbf{a}_t^{(1)},\,\dots,\,\gamma_t^{(H)}\mathbf{a}_t^{(H)}\big],\qquad \gamma_t^{(h)}=\sigma\big(\mathbf{w}_h^{\top}\mathbf{x}_t\big).
+\end{equation}
+The gate adds only $d\cdot H$ parameters per layer. With a gate, a head that has nothing to contribute can switch itself off ($\gamma\to 0$) instead of placing its attention on an uninformative token. \citet{bondarenko2023quantizable} link this kind of no-op behavior to large activation outliers that make low-bit quantization harder, and \citet{qiu2025gated} report that gating the attention output improves training stability. Both effects matter for LFM3: stable training, and fewer activation outliers for the low-bit formats in which it is often deployed on device (Section~\ref{sec:deployment}).
+
+\paragraph{Partial RoPE in global layers.} Global layers apply rotary embeddings with base $10^{6}$ to only half of each head. The 32 highest-frequency pairs keep the frequencies of full-dimension RoPE, and the 32 lowest-frequency pairs are left unrotated, so half of each head compares queries and keys on content alone, independently of their distance. This follows \citet{barbero2025round}, who observe that the lowest RoPE frequencies act mostly as semantic channels and that removing them can help. Related forms of partial rotation, which apply RoPE to only part of each head, are used in GPT-NeoX~\citep{black2022gptneox}, Qwen3.5~\citep{qwen2026qwen35}, and Gemma 4~\citep{gemma2026gemma4}. Sliding-window layers use full RoPE with base $10^{4}$.
+
+\paragraph{Sandwich normalization.} Each operator and each FFN is normalized at both its input and its output~\citep{ding2021cogview}:
+\begin{equation}
+\mathbf{u}=\mathbf{h}+\mathrm{N}_2\big(\mathrm{Mixer}(\mathrm{N}_1(\mathbf{h}))\big),\qquad
+\mathbf{h}'=\mathbf{u}+\mathrm{N}_4\big(\mathrm{FFN}(\mathrm{N}_3(\mathbf{u}))\big).
+\end{equation}
+Here each $\mathrm{N}_j$ is an RMSNorm~\citep{zhang2019root} with its own scale, and $\mathrm{Mixer}$ is the convolution or attention operator. Normalizing the output of each sublayer keeps the size of every residual update under control, which keeps activations well-scaled through depth. A final RMSNorm comes before the language-model head, whose weights are tied to the input embeddings.
+
+\paragraph{KV cache.} Only the 6 global layers keep a cache that grows with context, 12\,KiB per token at 16-bit precision, the same as LFM2-1.2B despite eight more layers (Table~\ref{tab:arch}). A full 128K-token context therefore needs 1.6\,GB of KV cache. This matches Qwen3.5-2B, which uses linear attention in 18 of its 24 layers, and is less than Qwen3.5-4B and MiniCPM5-2B~\citep{openbmb2026minicpm5}, which need 4.3\,GB and 5.6\,GB. All values are computed from the public model configurations at 16-bit precision. Measured with \texttt{llama.cpp} on an Apple M5 Max, peak memory between 32K and 128K tokens of context grows by 14.1\,KiB per token for \lfmtext{}, 34.1\,KiB for Qwen3.5-4B, and 44.2\,KiB for MiniCPM5-2B, in each case 2.1 to 2.2\,KiB more than the KV cache (Figure~\ref{fig:edge_long}). The sliding-window and convolution layers keep a small fixed state.
+
+\paragraph{Tokenizer.} LFM3 uses the 128K-entry byte-level BPE vocabulary introduced with LFM2.5-8B-A1B~\citep{liquid2026tokexp}. It was built by continuing the merges of the 65K LFM2 tokenizer on a multilingual corpus. English and code compress as well as before, and languages that the LFM2 tokenizer split into many pieces now need far fewer tokens, for example $2.4\times$ fewer for Hindi and $4.0\times$ fewer for Thai. \base{} is pre-trained with this vocabulary. The LFM3 text models support 16 languages: English, Arabic, Chinese, French, German, Italian, Japanese, Korean, Portuguese, Spanish, Vietnamese, Thai, Indonesian, Hindi, Russian, and Polish.
+
+\input{floats/tab_arch}
+
+\paragraph{Configuration.} Table~\ref{tab:arch} lists the hyperparameters. Of the 1.73B parameters, 262M are in the tied embedding matrix, 1.13B in the FFNs, 218M in the convolution operators, and 116M in the attention operators. Compared with LFM2-1.2B, LFM3 has eight more layers, half as many query and KV heads, each twice as wide, and a slightly narrower FFN in every layer (7,680 instead of 8,192).
+
+\subsection{Inference Performance}
+\label{subsec:inference}
+
+\paragraph{Edge devices.} We measure \lfmtext{} with \texttt{llama.cpp}~\citep{gerganov_llama_cpp} using the released Q4\_0 GGUF file of the model trained with quantization-aware distillation (QAD; \texttt{LFM3-1.7B-QAD-Q4\_0.gguf}, Section~\ref{sec:deployment}), a 32,768-token context, batch size 1, 100 generated tokens, and GPU offload. The three devices are an AMD Ryzen AI Max+ 395 (Radeon 8060S integrated GPU, Vulkan backend, Windows), an Apple M5 Max (Metal backend), and an iPhone 17 Pro (Apple A19 Pro, in an iOS application built on \texttt{llama.cpp}). The baselines are MiniCPM5-2B, Qwen3.5-4B~\citep{qwen2026qwen35}, Qwen3.5-9B, and Gemma 4 E4B~\citep{gemma2026gemma4}, the same external models as in the quality evaluation (Section~\ref{subsec:text_eval}), all run with \texttt{llama.cpp} release b11744. \lfmtext{} uses commit \texttt{03b8373} of the Liquid AI fork \texttt{Liquid4All/llama.cpp}, which added LFM3 support before it was merged into upstream \texttt{llama.cpp} (release b11960), on every device including the iOS application. 
+
+Table~\ref{tab:edge_text} shows the results. \lfmtext{} has the highest prefill and decode throughput and the lowest peak memory on all three devices. Compared with the best baseline on each metric, it prefills $2.51$--$2.80\times$ faster, decodes $1.85$--$2.77\times$ faster, and uses $1.40$--$1.66\times$ less memory. The decode advantage is largest on the phone, with 43.7 tokens/s against 15.8 on the iPhone 17 Pro. All baselines are larger than \lfmtext{}. Against the smallest, MiniCPM5-2B (2.5B parameters), \lfmtext{} prefills $3.3$--$3.7\times$ faster.
+
+\input{floats/tab_edge_text}
+
+\paragraph{Long context.} Table~\ref{tab:edge_text_long} repeats the edge measurement with a 131,072-token (128K) prompt, and Figure~\ref{fig:edge_long} shows peak memory and decode speed from 4K to 128K tokens. Decode slows down for every model as the context grows, and \lfmtext{} decodes fastest at every length on all three devices. On the M5 Max, for example, its decode advantage over the best baseline grows from $1.48\times$ at 4K to $2.44\times$ at 128K, and its memory advantage from $1.19\times$ to $2.16\times$ (Table~\ref{tab:edge_text_long}). On the iPhone 17 Pro, the app was killed (signal 9) for all four baselines at 128K, and for Qwen3.5-9B already at 64K. \lfmtext{} ran prompts up to the full 262,144 tokens with a peak memory of 5.24\,GB.
+
+\input{floats/tab_edge_text_long}
+
+\input{floats/fig_edge_long}
+
+\paragraph{GPU serving.} Figure~\ref{fig:gpu_text}a shows output throughput on one NVIDIA B300, served with SGLang 0.5.22 with LFM3 support~\citep{zheng2024sglang} in BF16. Requests have 1,024 input and 256 output tokens, and each point is the mean of three runs. \lfmtext{} has the highest throughput at every concurrency from 1 to 1,024. At 1,024 concurrent requests it produces 41,710 output tokens/s, or 3.6 billion tokens per day. The baselines reach 32,170 tokens/s (MiniCPM5-2B), 16,050 (Gemma 4 E4B), 14,160 (Qwen3.5-4B), and 10,140 (Qwen3.5-9B).
+
+\paragraph{Latency under load.} Figure~\ref{fig:gpu_text}b--c shows the 95th-percentile (p95) end-to-end latency under random traffic at increasing request rates on one NVIDIA B200. These panels compare serving systems as well as models: \lfmtext{} is served with Liquid's real-time inference pipeline (RIPL)~\citep{liquid2026lowlatency} and the baselines with vLLM. Requests arrive as a Poisson process, which models the bursts of independent users. We consider a serving system saturated when its p95 latency grows without bound over the run because requests arrive faster than the engine can complete them. For short requests with 128 input and 64 output tokens, \lfmtext{} stays at or below 158\,ms up to 600 requests/s. At that rate MiniCPM5-2B is at 845\,ms and the other baselines are saturated. For longer requests with 1,024 input and 256 output tokens, \lfmtext{} stays below 700\,ms up to 100 requests/s, where the baselines take between 2.2 and 20.3\,s or are saturated. 
+
+\input{floats/fig_gpu_text}
+
+

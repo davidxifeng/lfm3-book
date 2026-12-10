@@ -1,0 +1,20 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{l l r r}
+\toprule
+\textbf{Phase} & \textbf{Stage and data emphasis} & \textbf{Tokens} & \textbf{Context} \\
+\midrule
+Main pre-training & Web and synthetic data & $\sim$15T & 4,096 \\
+                  & Code, mathematics, and science & 3T & 4,096 \\
+\midrule
+Mid-training      & Curated, higher-quality data with agentic traces and tool calls & 3T & 32,768 \\
+                  & Long-context extension & 500B & 131,072 \\
+                  & Long-context extension & 50B & 262,144 \\
+\midrule
+\textbf{Total}    & & $\sim$22T & \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Pre-training stages.} The mid-training phase accounts for the final 3.5T tokens.}
+\label{tab:pretrain}
+\end{table}

@@ -1,0 +1,59 @@
+\begin{figure}[t]
+\centering
+\definecolor{ptstage}{HTML}{6A4FD6}
+\definecolor{ptteacher}{HTML}{D99FF4}
+\definecolor{ptteacherfill}{HTML}{FBF6FE}
+\definecolor{ptpanel}{HTML}{F6F6F7}
+\definecolor{ptpanelline}{HTML}{D9D9DC}
+\definecolor{ptline}{HTML}{6B6B70}
+\definecolor{ptlabel}{HTML}{77777C}
+\def\pttrack#1{\pttrackA#1\relax}
+\def\pttrackA#1{\ifx#1\relax\else#1\kern0.12em\expandafter\pttrackA\fi}
+\begin{tikzpicture}[
+  x=0.0078cm, y=-0.0078cm, every node/.style={font=\small},
+  panel/.style={draw=ptpanelline, fill=ptpanel, line width=0.5pt, rounded corners=0.5pt},
+  stage/.style={draw=ptstage, fill=white, line width=0.8pt},
+  pill/.style={draw=ptline, fill=white, line width=0.8pt, rounded corners=0.546cm},
+  teacher/.style={draw=ptteacher, fill=ptteacherfill, line width=0.8pt},
+  lab/.style={anchor=west, text=ptlabel, font=\sffamily\scriptsize},
+  link/.style={draw=ptline, line width=0.6pt},
+  arr/.style={link, -{Straight Barb[length=1.3mm, width=2.6mm]}},
+]
+\draw[panel] (36,30) rectangle (1964,360);
+\draw[panel] (36,395) rectangle (1964,895);
+\node[lab] at (58,77) {\pttrack{STUDENT}};
+\node[lab] at (58,440) {\pttrack{TEACHERS}};
+\draw[pill] (65,147) rectangle (355,287);
+\node at (210,217) {Base model};
+\draw[stage] (400,147) rectangle (640,287);
+\node at (520,217) {SFT};
+\draw[stage] (684,147) rectangle (924,287);
+\node at (804,217) {Mixed RL};
+\draw[stage] (1075,147) rectangle (1315,287);
+\node at (1195,217) {MOPD};
+\draw[stage] (1360,147) rectangle (1600,287);
+\node at (1480,217) {Agentic RL};
+\draw[pill] (1645,147) rectangle (1935,287);
+\node at (1790,217) {Final model};
+\draw[arr] (362,217) -- (395,217);
+\draw[arr] (647,217) -- (679,217);
+\draw[arr] (931,217) -- (1070,217);
+\draw[arr] (1322,217) -- (1355,217);
+\draw[arr] (1607,217) -- (1640,217);
+\draw[teacher] (890,459) rectangle (1110,537);
+\node at (1000,498) {Math RL};
+\draw[teacher] (890,575) rectangle (1110,653);
+\node at (1000,614) {Code RL};
+\draw[teacher] (890,751) rectangle (1110,829);
+\node at (1000,790) {Tool RL};
+\foreach \y in {680,702,724} \fill[ptline] (1000,\y) circle (0.9pt);
+\draw[arr, rounded corners=0.12cm] (804,294) -- (804,790) -- (885,790);
+\draw[arr] (804,498) -- (885,498);
+\draw[arr] (804,614) -- (885,614);
+\draw[link] (1115,498) -- (1196,498);
+\draw[link] (1115,614) -- (1196,614);
+\draw[arr, rounded corners=0.12cm] (1115,790) -- (1196,790) -- (1196,293);
+\end{tikzpicture}
+\caption{\textbf{Post-training pipeline of \lfmtext{}.} Six specialist teachers are trained with RL from the mixed-RL checkpoint and distilled back into it by MOPD.}
+\label{fig:posttrain}
+\end{figure}

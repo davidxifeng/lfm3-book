@@ -1,0 +1,177 @@
+\RequirePackage{fix-cm}
+\documentclass{article}
+
+\usepackage{liquid_style}
+\hypersetup{pdftitle={LFM3 Technical Report}, pdfauthor={Liquid AI}}
+\usepackage{liquid_color}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{makecell}
+\usepackage{float}
+\usepackage[section]{placeins}
+\usepackage{microtype}
+\setlength{\emergencystretch}{3em}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{groupplots}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, backgrounds, calc}
+
+\input{figures/embodied_style}
+ 
+\newcommand{\base}{LFM3-1.7B-Base}
+\newcommand{\lfmtext}{LFM3-1.7B}
+\newcommand{\lfmvl}{LFM3-VL-2B}
+\newcommand{\lfmaudio}{LFM3-Audio-2B}
+\newcommand{\lfmomni}{LFM3-Omni-2B}
+
+\newcommand{\RepoRowURL}[2]{%
+  \raisebox{-0.15\height}{\includegraphics[height=1.30em]{#1}}%
+  & \href{#2}{\texttt{#2}}\\[-0.05em]
+}
+
+\title{LFM3 Technical Report}
+
+\author{
+  Liquid AI Team\footnote{Please cite the author as ``Liquid AI (2026)''. See Section~\ref{sec:contributors} (Authors) for the list of contributors.}
+}
+\date{}
+
+\usepackage{hyperref}
+
+\newcommand{\reportdate}{November 30, 2026}
+\newcommand{\correspondingemail}{mathias@liquid.ai}
+
+\let\origfootrule\footrule  
+\renewcommand{\footrule}{\iffootnote{}{\origfootrule}}
+\renewcommand\footnoterule{\origfootrule}
+
+\begin{document}
+\maketitle
+
+\begin{center}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{@{}>{\centering\arraybackslash}m{1.6em}@{\hspace{0.35em}}l@{}}
+\RepoRowURL{images/logo_hf.png}{https://huggingface.co/collections/LiquidAI/lfm3}
+\end{tabular}
+\end{center}
+\vspace{1.2\baselineskip}
+
+\begin{abstractbox}
+We present LFM3, the third generation of Liquid Foundation Models: a family of natively multimodal models designed to run on phones, laptops, robots, and other edge devices. The first release contains six 2B-class models built on a single pre-trained backbone: models for local agents, vision, speech, joint audio-visual understanding, and fast decisions in pipelines. We used automated hardware-in-the-loop search to design the backbone together with three new multimodal components. The Liquid vision encoder matches the accuracy of the Qwen3.5-2B vision encoder at $2.2\times$ lower compute, a causal audio encoder processes speech while the user is still talking, and the LiquidCodec speech codec decodes at $87\times$ real time on a single CPU thread. The backbone combines gated short convolutions with sliding-window and global attention, so only a quarter of its layers keep a cache that grows with context. The backbone is pre-trained on 22T tokens, with the context window extended to 256K tokens. The text model averages 49.4 over 29 scores on agent, tool-use, coding, instruction-following, knowledge, and long-context benchmarks, against 47.2 for Qwen3.5-9B. The vision-language model averages 71.4 over 62 vision benchmarks, between Gemini 3.5 Flash Lite (70.0) and GPT-5.6 Luna (73.4).
+The audio model handles speech recognition, synthesis, and translation in 18 languages, with the lowest multilingual error rate (6.03 averaged over nine languages) among the models evaluated on all nine languages and the highest UTMOSv2 naturalness score (3.83) among the models evaluated on speech synthesis. The omni-modal model leads the larger Qwen2.5-Omni-7B by 8.8 points on the Daily-Omni audio-visual benchmark. All models are released with open weights.
+
+\vspace{0.7\baselineskip}
+{\footnotesize
+\setlength{\tabcolsep}{3pt}%
+\begin{tabular}{@{}l l@{}}
+\textbf{Publication Date:} & \reportdate \\
+\textbf{Correspondence:}   & \href{mailto:\correspondingemail}{\texttt{\correspondingemail}}
+\end{tabular}
+}
+\end{abstractbox}
+
+\clearpage
+{\hypersetup{linkcolor=black}
+\setcounter{tocdepth}{2}
+\renewcommand{\contentsname}{Contents}
+\footnotesize\makeatletter\renewcommand*\l@section[2]{\addvspace{0.1em}{\bfseries\@dottedtocline{1}{0em}{1.5em}{#1}{#2}}}\renewcommand*\l@subsection{\@dottedtocline{2}{1.5em}{2.3em}}\makeatother\tableofcontents}
+\clearpage
+
+\input{sections/fig_family}
+
+\input{sections/introduction}
+\input{sections/design}
+\input{sections/architecture}
+\input{sections/components}
+\input{sections/pretraining}
+\input{sections/chat}
+\input{sections/posttraining}
+\input{sections/vision}
+\input{sections/audio}
+\input{sections/omni}
+\input{sections/decision}
+\input{sections/deployment}
+\input{sections/specialization}
+\input{sections/related}
+\input{sections/conclusion}
+
+\section{Authors}
+
+
+\label{sec:contributors}
+\textbf{Contributors (alphabetical by last name):}
+Mayank Agarwal,
+Rouzbeh Amin Tafreshi,
+Alexander Amini,
+Ishwarya Ananthabhotla,
+Farris Atif,
+Mihir Bafna,
+David Berrios,
+Samuel J.~Broughton,
+Jonathan Buchanan, 
+Aldo Gael Carranza,
+Tanush Chopra,
+Tarek Dakhran,
+Song Duong,
+Alfred Eng,
+Fernando Fernandes Neto,
+Sinou\'e Gad,
+Akhilesh Deepak Gotmare,
+Marc H\"ark\"onen,
+Ramin Hasani,
+Brandon Huang,
+Saniya Karwa,
+Calder Katyal,
+Yuri Khrustalev,
+Yongmin Kim,
+Maxime Labonne,
+Aur\'elien Lac,
+Mathias Lechner,
+Simon Sanghyuk Lee,
+Zetian Li,
+Jens L\"ucke,
+Karthik Macherla,
+Anthony Maltsev,
+Piotr Mazurek,
+Leonie Monigatti,
+Edoardo Mosca,
+Tyler Murray,
+Khoi Nguyen,
+Paul Pak,
+Rom N. Parnichkun,
+Anna Piunova,
+Nathan Ranchin,
+Bettina Schlager,
+Sina J. Semnani,
+Tim Seyde,
+Alay Shah,
+Ryan Shubert,
+Satyen Singh,
+Jimmy T.H. Smith,
+Samuel Stevens,
+Aditya Tadimeti,
+Masao Taketani,
+Sergei Tilga,
+Liren Tu,
+Raahul Vignesh,
+Jiahui Wang,
+Kyle Bruce Wheeler,
+Paul Willot,
+Changyi Yang,
+Tianshu Yu,
+Alex Yuan,
+Hongkuan Zhang.
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\newpage
+\appendix
+\input{sections/appendix}
+
+\end{document}

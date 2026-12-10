@@ -1,0 +1,17 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xccccc@{}}
+\toprule
+\textbf{Stage} & \makecell{AIME\\2025} & \makecell{GPQA\\Diamond} & IFBench & MMLU-Pro & MATH-500 \\
+\midrule
+SFT & 12,254 & 10,574 & 6,320 & 3,554 & 6,981 \\
+Mixed RL & 12,498 & 6,856 & 6,610 & 3,477 & 2,594 \\
+MOPD & 20,439 & 7,185 & 7,123 & 3,631 & -- \\
+Agentic RL & 19,619 & 7,466 & 8,538 & 3,845 & 2,982 \\
+\bottomrule
+\end{tabularx}
+\caption{\textbf{Mean response length of \lfmtext{} in tokens after each post-training stage.} A dash marks a stage that was not evaluated on that benchmark.}
+\label{tab:posttrain_length}
+\end{table}

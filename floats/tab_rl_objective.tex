@@ -1,0 +1,26 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xcc@{}}
+\toprule
+\textbf{Symbol} & \textbf{Component} & \textbf{Mixed RL} & \textbf{Agentic RL} \\
+\midrule
+$s$ & Advantage scale & 1 & std \\
+$\operatorname{Agg}$ & Token aggregation & seq-mean & seq-mean \\
+$\epsilon_{\mathrm{low}}$, $\epsilon_{\mathrm{high}}$ & Clip range of the ratio & -- & 0.2, 0.2 \\
+$c$ & Dual clip for negative advantages & -- & 3 \\
+$C$ & Truncation of the importance weight & 2 & 2 \\
+$\beta_{\mathrm{KL}}$ & KL penalty to the starting checkpoint & $2\times10^{-4}$ & 0 \\
+$\lambda$, $L_c$ & Overlong penalty & 0.1, 4,096 & none \\
+$\alpha_{\mathrm{len}}$ & Length bonus & 0 $\to$ 0.02 & none \\
+$R$ & Task reward & Per-task verifier & Episode outcome \\
+\midrule
+$G$ & Responses per prompt & 16 & 8 \\
+& Prompts per step & 256 & 320 \\
+& Learning rate & $4\times10^{-6}$ & $2\times10^{-6}$ \\
+\bottomrule
+\end{tabularx}
+\caption{\textbf{Components of the RL objective (Equation~\ref{eq:rl_objective}) in each RL stage.} Seq-mean is seq-mean-token-mean. A scale $s$ of 1 means that advantages are not divided by the standard deviation of the group, and $\beta_{\mathrm{KL}} = 0$ means no KL penalty. The specialist teachers use their own settings.}
+\label{tab:rl_objective}
+\end{table}

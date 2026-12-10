@@ -1,0 +1,62 @@
+
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l l c c c c c c}
+\toprule
+\textbf{Test set} & \textbf{Codec} & \textbf{SQMOS} $\uparrow$ & \textbf{PESQ (WB)} $\uparrow$ & \textbf{Mel dist.} $\downarrow$ & \textbf{SECS (ECAPA2)} $\uparrow$ & \textbf{ViSQOL} $\uparrow$ & \textbf{CER (\%)} $\downarrow$ \\
+\midrule
+LibriSpeech test-clean (English) & \textbf{LiquidCodec BF16} & 4.442 & \underline{2.640} & \textbf{0.120} & \underline{0.785} & \textbf{4.319} & 0.89 \\
+ & \textbf{LiquidCodec Q4\_0} & \underline{4.445} & 2.577 & \underline{0.121} & 0.781 & \underline{4.292} & 0.89 \\
+ & X-Codec 2 & 4.436 & 2.434 & 0.123 & 0.754 & 4.119 & 0.88 \\
+ & NanoCodec & \textbf{4.486} & \textbf{2.942} & 0.122 & \textbf{0.836} & 4.219 & \textbf{0.76} \\
+ & Mimi (12 codebooks) & 4.364 & 2.615 & 0.160 & 0.714 & 4.031 & \underline{0.87} \\
+\midrule
+Seed-TTS (English) & \textbf{LiquidCodec BF16} & \underline{4.463} & 2.326 & \textbf{0.130} & \underline{0.751} & \textbf{4.369} & \underline{0.86} \\
+ & \textbf{LiquidCodec Q4\_0} & 4.460 & 2.271 & \underline{0.131} & 0.744 & \underline{4.341} & \underline{0.86} \\
+ & X-Codec 2 & 4.436 & 2.099 & 0.140 & 0.745 & 4.105 & \underline{0.86} \\
+ & NanoCodec & \textbf{4.467} & \textbf{2.599} & 0.136 & \textbf{0.799} & 4.304 & \textbf{0.73} \\
+ & Mimi (12 codebooks) & 4.347 & \underline{2.396} & 0.163 & 0.722 & 4.124 & 1.01 \\
+\midrule
+Seed-TTS (Mandarin) & \textbf{LiquidCodec BF16} & \textbf{4.407} & \underline{2.429} & \textbf{0.118} & 0.776 & \textbf{4.313} & \underline{6.93} \\
+ & \textbf{LiquidCodec Q4\_0} & \underline{4.393} & 2.375 & \underline{0.119} & 0.768 & \underline{4.285} & 7.04 \\
+ & X-Codec 2 & 4.387 & 2.237 & 0.126 & \textbf{0.823} & 4.064 & 7.30 \\
+ & NanoCodec & \textbf{4.407} & \textbf{2.606} & 0.122 & \underline{0.811} & 4.189 & \textbf{6.41} \\
+ & Mimi (12 codebooks) & 4.198 & 2.401 & 0.152 & 0.702 & 3.992 & 7.59 \\
+\midrule
+FLEURS (German) & \textbf{LiquidCodec BF16} & \underline{4.237} & \underline{2.434} & \textbf{0.120} & 0.807 & \textbf{4.207} & \textbf{3.65} \\
+ & \textbf{LiquidCodec Q4\_0} & 4.224 & 2.391 & \underline{0.121} & \underline{0.818} & \underline{4.162} & \underline{3.67} \\
+ & X-Codec 2 & \textbf{4.256} & 2.085 & 0.125 & 0.661 & 3.942 & 4.39 \\
+ & NanoCodec & 4.202 & \textbf{2.597} & 0.129 & \textbf{0.822} & 4.009 & 3.74 \\
+ & Mimi (12 codebooks) & 4.087 & 2.393 & 0.170 & 0.698 & 3.627 & 5.36 \\
+\midrule
+FLEURS (French) & \textbf{LiquidCodec BF16} & 4.301 & \underline{2.315} & \textbf{0.127} & \textbf{0.825} & \textbf{4.242} & \underline{5.27} \\
+ & \textbf{LiquidCodec Q4\_0} & 4.302 & 2.262 & \underline{0.128} & 0.820 & \underline{4.212} & \underline{5.27} \\
+ & X-Codec 2 & \textbf{4.317} & 2.019 & 0.134 & 0.606 & 3.914 & 6.84 \\
+ & NanoCodec & \underline{4.305} & \textbf{2.500} & 0.137 & \underline{0.824} & 4.072 & \textbf{5.06} \\
+ & Mimi (12 codebooks) & 3.876 & 2.207 & 0.192 & 0.710 & 3.758 & 15.95 \\
+\midrule
+FLEURS (Mandarin) & \textbf{LiquidCodec BF16} & \textbf{4.343} & \underline{2.479} & \textbf{0.121} & \underline{0.794} & \textbf{4.273} & 7.60 \\
+ & \textbf{LiquidCodec Q4\_0} & \underline{4.339} & 2.436 & \underline{0.123} & 0.782 & \underline{4.249} & \underline{7.56} \\
+ & X-Codec 2 & 4.335 & 2.307 & 0.127 & 0.559 & 4.047 & 8.24 \\
+ & NanoCodec & 4.334 & \textbf{2.679} & 0.133 & \textbf{0.845} & 4.164 & \textbf{6.68} \\
+ & Mimi (12 codebooks) & 3.916 & 2.179 & 0.191 & 0.616 & 3.837 & 9.51 \\
+\midrule
+FLEURS (Japanese) & \textbf{LiquidCodec BF16} & 4.347 & \underline{2.233} & \textbf{0.122} & \textbf{0.766} & \textbf{4.162} & \underline{6.80} \\
+ & \textbf{LiquidCodec Q4\_0} & 4.327 & 2.188 & \underline{0.123} & \underline{0.756} & \underline{4.120} & 6.83 \\
+ & X-Codec 2 & \underline{4.354} & 2.045 & 0.130 & 0.497 & 3.805 & 7.02 \\
+ & NanoCodec & \textbf{4.378} & \textbf{2.415} & 0.129 & 0.695 & 4.089 & \textbf{6.02} \\
+ & Mimi (12 codebooks) & 4.332 & 2.232 & 0.166 & 0.658 & 3.982 & 12.13 \\
+\midrule
+FLEURS (Korean) & \textbf{LiquidCodec BF16} & \textbf{4.217} & \textbf{2.637} & \textbf{0.117} & \textbf{0.803} & \textbf{4.176} & 4.45 \\
+ & \textbf{LiquidCodec Q4\_0} & \underline{4.214} & \underline{2.599} & \underline{0.118} & \underline{0.800} & \underline{4.146} & \underline{4.30} \\
+ & X-Codec 2 & \underline{4.214} & 2.299 & 0.128 & 0.591 & 3.870 & 5.08 \\
+ & NanoCodec & 4.212 & 2.589 & 0.137 & 0.769 & 4.018 & \textbf{3.41} \\
+ & Mimi (12 codebooks) & 3.843 & 2.165 & 0.178 & 0.543 & 3.530 & 9.37 \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Codec reconstruction quality.} Bold and underlined scores indicate the best and second-best distinct values per test set and metric, including ties at the reported precision.}
+\label{tab:codec_recon}
+\end{table}

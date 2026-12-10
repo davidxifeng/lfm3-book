@@ -1,0 +1,147 @@
+\section{Vision-Language Model: LFM3-VL-2B}
+\label{sec:vision}
+
+\lfmvl{} combines the LFM3 language backbone with the pre-trained Liquid vision encoder (Section~\ref{subsec:venc}). It has 1.92B parameters, with 1.73B in the language model, 164M in the vision encoder, and 25M in the projector, and its 128K-token context window covers visual and text inputs as well as generated tokens. Earlier LFM vision models, LFM2-VL and LFM2.5-VL, used SigLIP2 encoders~\citep{tschannen2025siglip}. \lfmvl{} replaces that encoder, is the first LFM vision model to accept video, and reasons step by step before answering. On eight embodied-reasoning benchmarks, it averages 64.4, compared with 48.0 for LFM2.5-VL-3B (Table~\ref{tab:vl}).
+
+
+\subsection{Input Processing}
+\label{subsec:vl_inputs}
+
+Images keep their aspect ratio and are processed at variable resolution~\citep{dehghani2023patch, wang2024qwen2}. The default processor resizes each image so that both sides are multiples of 32 pixels and the pixel count lies between 65,536 and 16,777,216. Because the encoder uses $16\times16$ patches and the projector merges each $2\times2$ block into one language-model token, these limits correspond to 64--16,384 visual tokens per image. In the chat template, each visual span is wrapped in \texttt{<|vision\_start|>} and \texttt{<|vision\_end|>}, and an \texttt{<|image|>} or \texttt{<|video|>} placeholder inside the span marks the modality. The processor expands this placeholder to match the visual-token grid, so the markers add only a few tokens beyond the counts above.
+
+
+Video follows the same pipeline with a temporal dimension. Frames are sampled at 2 frames per second, with a minimum of 4 frames, and the processor groups consecutive sampled frames into pairs for temporal patching before applying the same spatial merge. Timestamp text marks each pair in the language-model input. The default budget of 25,165,824 pixels across all sampled frames corresponds to at most 12,288 visual tokens, excluding timestamps and boundary markers. At inference, the released checkpoint accepts up to 768 sampled frames, and users can lower the frame rate or the frame limit to shorten the input and speed up inference at the cost of temporal coverage.
+
+
+\subsection{Training Overview}
+\label{subsec:vl_training}
+
+Training starts from \base{} and the separately pre-trained Liquid vision encoder (Section~\ref{subsec:venc}), connected by a randomly initialized projector. The first stage trains only the projector. Vision mid-training, vision SFT, and vision RL then train all parameters, and a final MOPD stage combines the vision-RL teacher with the mixed-RL text teacher of Section~\ref{subsec:mixed_rl}.
+
+
+Table~\ref{tab:vl_training} lists the three stages before RL. All of them use the Muon optimizer~\citep{jordan2024muon} with a next-token prediction loss on assistant turns' reasoning and answers.
+
+
+\begin{table}[htbp]
+\centering
+\small
+
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}llllll@{}}
+\toprule
+Stage & Trainable & Tokens & Peak LR & Schedule &  Sequence cap \\
+\midrule
+Projector warmup & Projector & 15B & $10^{-4}$ & Constant; 250-step warmup  & 64K \\
+Vision mid-training & All & 530B & $5\times10^{-5}$ & WSD; final 20\% decay & 64K \\
+Vision SFT & All & 280B & $5\times10^{-5}$ & Cosine decay &  64K \\
+\bottomrule
+\end{tabular}
+}
+\caption{\textbf{Training before vision RL.} Token counts include text and visual tokens.}
+\label{tab:vl_training}
+\end{table}
+
+\subsection{Projector Warmup and Vision Mid-Training}
+\label{subsec:vl_midtrain}
+
+
+\paragraph{Data.}
+Projector warmup and mid-training share one data mixture, drawn from 486 image and video sources. These cover captioning and general visual question answering, documents and OCR, charts and tables, mathematics and science, object grounding, GUI understanding, spatial and embodied reasoning, video, and multilingual tasks (Table~\ref{tab:vl_midtrain_domains} in Appendix~\ref{app:details} gives a source-level breakdown). After filtering, deduplication, and decontamination against all evaluation sets, the mixture contains about 200B text and visual tokens.
+
+
+\paragraph{Projector warmup.}
+During warmup, the vision encoder and language model stay frozen, and only the projector is updated, with gradients flowing back to it through the language model. Weight decay is 0.1, and videos are capped at 384 sampled frames.
+
+
+\paragraph{Mid-training.}
+Mid-training then unfreezes the language model and vision encoder and trains them jointly with the projector, keeping the same image and video budgets and the 384-frame cap. To retain text ability, one text-only example from the full SFT mix (Section~\ref{subsec:sft}) is sampled for every nine multimodal examples. Momentum is 0.95 and weight decay 0.1, and the learning rate decays to one tenth of its peak over the final 20\% of the run.
+
+
+\subsection{Supervised Fine-Tuning}
+\label{subsec:vl_sft}
+
+Vision SFT continues from the final mid-training checkpoint and trains all parameters for about 280B tokens. Its data combines two groups. The first is the high-quality text-only mix of Section~\ref{subsec:sft}, which supplies instruction following, tool calling, and agentic trajectories. The second is a curated multimodal mixture covering instruction following, reasoning, grounding, perception, GUI understanding, and image and video question answering (Table~\ref{tab:vl_sft_domains} in Appendix~\ref{app:details}), in which every retained example contains at least one assistant reasoning turn. Sampling weights are set so that training makes two passes over each group.
+
+The learning rate decays to $5\times10^{-6}$, while momentum, weight decay, and the image and video budgets stay as in mid-training. SFT ends with the repetition-removal step of Section~\ref{par:repetition_removal}, extended to image and video inputs~\citep{liquid2026antidoom}.
+
+
+\subsection{Vision Reinforcement Learning}
+\label{subsec:vl_rl}
+
+Vision RL starts from the SFT model and optimizes it with GSPO~\citep{zheng2025gspo}. The training prompts span seven areas, including documents, charts, mathematical reasoning, grounding, spatial puzzles, and GUI actions (Table~\ref{tab:vl_rl_data} in Appendix~\ref{app:details} gives their shares).
+
+
+\paragraph{Data and reward quality.}
+Before training, we filter the prompts for correctness with off-the-shelf language models and revise reward functions that did not match their intended task. The resulting rewards include answer matching, numeric comparison, text equivalence, OCR similarity, bounding-box checks, and an LLM judge (Qwen3.6-35B-A3B).
+
+
+\paragraph{Objective and training setup.}
+GSPO clips and optimizes a length-normalized sequence-level likelihood ratio, here with lower and upper clipping bounds of 0.0003 and 0.0004. We add no KL penalty, response-length bonus, or overlong-response penalty. Each step samples eight responses for each of 252 prompts, giving 2,016 rollouts, and performs one optimization epoch with a PPO minibatch size of 252 and Muon at $4\times10^{-6}$, without learning-rate warmup. Prompts are limited to 4,096 tokens including visual tokens, and longer prompts are filtered out. Responses are limited to 8,192 tokens. We select the checkpoint at step 950 as both the vision teacher and the MOPD initialization. Table~\ref{tab:vl_rl_settings} in Appendix~\ref{app:details} lists all settings.
+
+
+\subsection{Multi-Domain On-Policy Distillation}
+\label{subsec:vl_mopd}
+
+The final stage applies MOPD (Section~\ref{subsec:mopd}) with two teachers, the mixed-RL text model of the \lfmtext{} pipeline (Section~\ref{subsec:mixed_rl}) and the step-950 vision-RL checkpoint (Section~\ref{subsec:vl_rl}). The vision-RL checkpoint also initializes the student, which preserves its vision skills. Training runs for 50 steps with 192 prompts per step, split equally between text and vision and drawn from both SFT and RL data. Inputs are capped at 8K tokens and outputs at 32K.
+
+Relative to the vision-RL checkpoint, MOPD raises instruction following by 5.9 points and leaves the other domains largely unchanged.
+
+
+\subsection{Evaluation}
+\label{subsec:vl_eval}
+
+\paragraph{Setup.} We evaluate on 62 benchmarks grouped into ten categories. The open-weight baselines are LFM2.5-VL-3B~\citep{liquid2026lfm25}, MiniCPM-V 4.7 1B~\citep{openbmb2026minicpmv47}, Qwen3.5-2B and Qwen3.5-4B~\citep{qwen2026qwen35}, InternVL3.5-4B~\citep{wang2025internvl3}, and Gemma 4 E2B and Gemma 4 12B~\citep{gemma2026gemma4}. We also compare with two proprietary models, GPT-5.6 Luna and Gemini 3.5 Flash Lite, accessed through their APIs.
+
+All open-weight models are served with vLLM 0.27.1 using each model's recommended generation parameters. For \lfmvl{}, these are temperature 0.1, top-$p$ 1.0, top-$k$ 50, min-$p$ 0.0, and repetition penalty 1.1. Every model runs in reasoning mode except LFM2.5-VL-3B, which does not support it, and the no-think configuration of \lfmvl{}. For InternVL3.5-4B, we report the better of its reasoning and non-reasoning scores on each benchmark. GPT-5.6 Luna and Gemini 3.5 Flash Lite use their default reasoning effort, which is medium for Luna and minimal for Gemini. Models without native video support receive frames sampled at 2 fps, up to 384 frames, as images. Benchmarks that require an LLM judge use GPT-6 Luna.
+
+
+\paragraph{Results.} Table~\ref{tab:vl} summarizes the results by category. All scores are on a 0--100 scale. Category scores are unweighted means over their benchmarks, and the overall average is the unweighted mean over all 62 benchmarks. Per-benchmark results are in Appendix~\ref{app:vl} and references in Appendix~\ref{app:benchrefs}. \lfmvl{} averages 71.4. That is 7.4 points above the strongest model of similar size, Qwen3.5-2B (64.0), and 13.8 points above LFM2.5-VL-3B. It is within 0.3 points of Gemma 4 12B (71.7), above Gemini 3.5 Flash Lite (70.0), and 2.0 points below GPT-5.6 Luna and Qwen3.5-4B (both 73.4).
+
+Among all eleven configurations, \lfmvl{} ranks first in three categories: visual grounding (77.3), embodied reasoning (64.4), and GUI understanding (83.1). Its grounding lead is clearest on benchmarks that require precise localization, where it achieves the best scores on RefCOCO-avg, RefCOCO-M, and Point-Bench. On high-resolution GUI grounding, it trails GPT-5.6 Luna by 1.9 points (ScreenSpot-Pro, 55.5 vs.\ 57.4)~\citep{li2025screenspotpro}. It also leads several spatial benchmarks, including SAT and MindCube, and on VSI-Bench~\citep{yang2025thinking} only its own no-thinking configuration scores higher. The largest gaps to the strongest baselines are in video (61.2 vs.\ 72.8 for GPT-5.6 Luna) and agentic tool use (42.5 vs.\ 62.4 for Gemini 3.5 Flash Lite).
+
+\input{floats/tab_vl}
+
+\paragraph{Scores across training stages.}
+Table~\ref{tab:vl_stages} in Appendix~\ref{app:vl_stages} reports every benchmark at three points, the final mid-training checkpoint, the SFT model, and the final model after vision RL and MOPD, each with and without thinking. With thinking, the 62-benchmark average rises from 60.1 after mid-training to 67.6 after SFT and 71.4 in the final model. Without thinking, it rises only from 60.1 to 60.9 and 62.1, so most of the post-training gain comes through reasoning.
+
+
+The largest gains with thinking are in mathematics and logical reasoning, where the category average rises from 42.2 to 56.9 after SFT and to 68.8 after RL and MOPD. Within this category, MATH-Vision rises from 18.3 to 34.1 and 51.6, and We-Math from 33.0 to 53.6 and 68.6. Document, OCR, and chart understanding follows the same pattern on a smaller scale, improving from 74.4 to 80.1 and 83.9, with CharXiv reasoning rising from 48.3 to 60.5 and 70.2. Visual instruction following also benefits, as MM-IFEval rises from 51.2 to 58.4 and 72.8.
+
+
+Perception and localization, by contrast, are already strong after mid-training and gain less. With thinking, grounding improves from 71.6 to 75.5 and 77.3, and GUI understanding from 76.2 to 81.0 and 83.1. Some benchmarks decline. Where2Place drops from 49.9 after mid-training to 44.9 in the final thinking model, and the non-thinking mid-training checkpoint outscores the final model on several embodied tasks.
+
+
+\paragraph{Effect of reasoning.} Disabling the thinking trace lowers the final model's average by 9.3 points, but the effect varies widely across categories. Thinking helps most on mathematical and logical reasoning ($+27.8$ points, with We-Math rising from 20.1 to 68.6) and on document, OCR, and chart understanding ($+12.3$ points, with CharXiv reasoning rising from 44.5 to 70.2). It helps least on GUI understanding ($+1.6$) and visual grounding ($+4.7$), and on VSI-Bench and ScreenSpot-v2 Desktop the no-thinking configuration scores slightly higher. Even without thinking, \lfmvl{} averages 62.1, above LFM2.5-VL-3B (57.6), which also answers without reasoning.
+
+
+\paragraph{Edge inference.} Table~\ref{tab:edge_vl} reports \texttt{llama.cpp} measurements with a Q4\_0 language model (the released QAD file \texttt{LFM3-VL-2B-QAD-Q4\_0.gguf}, Section~\ref{sec:deployment}) and an F16 vision projector, using the same \texttt{llama.cpp} builds as Table~\ref{tab:edge_text}. Each request contains one $512\times512$ image and 1,024 text tokens and generates 256 tokens. On all three devices, \lfmvl{} has the highest prefill throughput and the lowest peak memory. Decoding is fastest for MiniCPM-V 4.7 1B, the smallest model in the comparison at 1.6B parameters, with \lfmvl{} second on every device.
+
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+ & \multicolumn{3}{c}{\textbf{AMD Ryzen AI Max+ 395}} & \multicolumn{3}{c}{\textbf{Apple M5 Max}} & \multicolumn{3}{c}{\textbf{Samsung Galaxy S26 Ultra}} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10}
+\textbf{Model} & Prefill & Decode & Mem. & Prefill & Decode & Mem. & Prefill & Decode & Mem. \\
+\midrule
+\textbf{LFM3-VL-2B} & \textbf{4,899} & 160.9 & \textbf{2.49} & \textbf{8,885} & 286.7 & \textbf{2.25} & \textbf{169} & 46.7 & \textbf{1.94} \\
+LFM2.5-VL-3B & 3,000 & 116.2 & 3.45 & 5,466 & 233.0 & 3.22 & 82 & 27.2 & 3.00 \\
+MiniCPM-V 4.7 1B & 3,797 & \textbf{253.5} & 2.65 & 7,005 & \textbf{341.1} & 2.51 & 92 & \textbf{60.5} & 2.09 \\
+Qwen3.5-2B & 3,898 & 134.0 & 3.33 & 7,542 & 236.7 & 3.15 & 110 & 37.0 & 2.64 \\
+Gemma 4 E2B & 2,534 & 104.9 & 6.87 & 5,457 & 171.0 & 4.94 & 84 & 27.4 & 4.63 \\
+\midrule
+\textit{Ratio vs.\ best baseline} & 1.26$\times$ & 0.63$\times$ & 1.06$\times$ & 1.18$\times$ & 0.84$\times$ & 1.12$\times$ & 1.54$\times$ & 0.77$\times$ & 1.08$\times$ \\
+\bottomrule
+\end{tabular}}
+\caption{\textbf{Edge inference of \lfmvl{}} with \texttt{llama.cpp}, using a Q4\_0 language model and an F16 vision projector. Each request contains one $512\times512$ image and 1,024 text tokens and generates 256 tokens. Prefill and decode in tokens/s, peak memory in GB. Best per column in bold. The last row is defined as in Table~\ref{tab:edge_text}, and values below 1 mean that a baseline is better.}
+\label{tab:edge_vl}
+\end{table}
+
+\paragraph{GPU serving.} We measure both throughput and latency on data-center GPUs. For throughput, we use one NVIDIA B300 running SGLang in BF16, with the request shape of the edge measurement (one $512\times512$ image, 1,024 text tokens, and at most 256 generated tokens) and three runs per point. From 64 concurrent requests upward, \lfmvl{} has the highest throughput of all models. At 1,024 concurrent requests, it reaches 12,710 output tokens/s, compared with 11,720 for Qwen3.5-2B, 8,020 for MiniCPM-V 4.7 1B, 6,996 for Gemma 4 E2B, and 6,367 for LFM2.5-VL-3B (Figure~\ref{fig:gpu_vl}a). For latency, we use random traffic on one B200 with the setup of Section~\ref{subsec:inference}, again serving the LFM models with RIPL~\citep{liquid2026lowlatency} and the baselines with vLLM. Under this traffic, \lfmvl{} has the lowest p95 latency at every measured rate (Figure~\ref{fig:gpu_vl}b--c). With long requests, it is the only model that sustains 100 requests/s, with a p95 latency of 1.16\,s.
+
+
+\input{floats/fig_gpu_vl}

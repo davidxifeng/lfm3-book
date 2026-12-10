@@ -1,0 +1,19 @@
+\begin{wrapfigure}{r}{0.42\linewidth}
+\vspace{-12pt}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=\linewidth, height=4.4cm, ybar, /pgf/bar width=14pt, ymin=0, ymax=12000, enlarge x limits=0.18,
+  symbolic x coords={SFT, MRL, MOPD, ARL}, xtick=data, xticklabels={SFT, Mixed\\RL, MOPD, Agentic\\RL},
+  ylabel={Mean response tokens}, ytick={0,4000,8000,12000}, yticklabels={0,4K,8K,12K}, scaled y ticks=false,
+  xticklabel style={font=\scriptsize, align=center}, yticklabel style={font=\scriptsize}, label style={font=\scriptsize},
+  ymajorgrids, grid style={black!8}, axis line style={black!40}, tick style={black!40}, major x tick style={draw=none},
+  nodes near coords, point meta=explicit symbolic, every node near coord/.append style={font=\scriptsize, text=black!75},
+]
+\addplot[fill=liquidpurple, draw=none] coordinates {(SFT,8176) [8.2K] (MRL,7360) [7.4K] (MOPD,9595) [9.6K] (ARL,9867) [9.9K]};
+\end{axis}
+\end{tikzpicture}
+\caption{\textbf{MOPD makes responses longer.} Mean response length after each post-training stage, averaged over AIME 2025, GPQA Diamond, IFBench, and MMLU-Pro.}
+\label{fig:posttrain_progress}
+\vspace{-8pt}
+\end{wrapfigure}

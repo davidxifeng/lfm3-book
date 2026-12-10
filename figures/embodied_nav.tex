@@ -1,0 +1,77 @@
+\begin{tikzpicture}[emb]
+  \embSceneTop{images/embodied_scene_nav.jpg}{Matterport3D, R2R val-unseen}
+  \begin{scope}
+    \clip (scene.south west) rectangle (scene.north east);
+    \draw[cyan!85!blue, line width=1.1pt] plot[smooth] coordinates {(1.532,-0.95) (1.553,-0.867) (1.676,-0.684) (1.81,-0.589) (1.936,-0.535) (2.054,-0.495) (2.114,-0.476) (2.187,-0.453)};
+    \draw[orange!90!black, line width=0.9pt] (2.102,-0.38) rectangle (2.183,-0.461);
+  \end{scope}
+
+  \embInputPanel{Input}
+  \node[chip, minimum width=2.05cm] at (4.5,0.85) {Instruction, radius $r$};
+  \foreach \k/\age in {0/$-$16, 1/$-$8, 2/$-$3, 3/$-$1, 4/0} {
+    \node[inner sep=0pt, anchor=south west] (th\k) at ({3.43+0.44*\k},-0.05)
+         {\includegraphics[width=0.38cm,height=0.285cm]{images/embodied_navthumb\k.jpg}};
+    \draw[black!40, line width=0.3pt] (th\k.south west) rectangle (th\k.north east);
+    \node[note, anchor=north, inner sep=0.5pt, text height=1.6ex, text depth=0.4ex] at (th\k.south) {\age};
+  }
+  \node[note] at (4.5,-0.62) {Frame history,\\ relative time (s)};
+
+  \embBackbone{+2,068 repurposed tokens}
+
+  \node[paneltitle] at (9.35,1.27) {Output: 5 tokens per decision};
+  \node[outchip, minimum width=0.62cm] (k1) at (9.72,0.98) {Aff};
+  \node[outchip, minimum width=0.62cm] (k2) at (10.40,0.98) {Goal};
+  \node[outchip, minimum width=0.44cm] (k3) at (11.27,0.98) {$c_1$};
+  \node[outchip, minimum width=0.44cm] (k4) at (11.77,0.98) {$c_2$};
+  \node[outchip, minimum width=0.44cm] (k5) at (12.27,0.98) {$c_3$};
+  \draw[arr] (8.9,0.15) -- (9.12,0.15) |- (k1.west);
+  \draw[black!45, line width=0.4pt] (9.41,0.78) -- (9.41,0.74) -- (10.71,0.74) -- (10.71,0.78);
+  \draw[black!45, line width=0.4pt] (11.05,0.78) -- (11.05,0.74) -- (12.49,0.74) -- (12.49,0.78);
+
+  \begin{scope}[shift={(0.05,-0.07)}]
+    \node[inner sep=0pt, anchor=north west] (mini) at (9.35,0.62)
+         {\includegraphics[width=1.32cm,height=1.0cm]{images/embodied_nav_current.jpg}};
+    \begin{scope}
+      \clip (mini.south west) rectangle (mini.north east);
+      \foreach \i in {0,...,17} \draw[white, opacity=0.4, line width=0.15pt] ({9.35+0.0386+0.0772*\i},-0.38) -- ++(0,1.0);
+      \foreach \j in {0,...,13} \draw[white, opacity=0.4, line width=0.15pt] (9.35,{0.62-0.0769*\j}) -- ++(1.32,0);
+      \draw[cyan!85!blue, line width=0.9pt] plot[smooth] coordinates {(9.718,-0.301) (9.834,-0.129) (9.961,-0.039) (10.081,0.012) (10.192,0.050) (10.249,0.067) (10.318,0.089)};
+      \draw[orange!90!black, line width=0.9pt] (10.238,0.158) rectangle (10.315,0.082);
+    \end{scope}
+    \draw[black!45, line width=0.3pt] (mini.south west) rectangle (mini.north east);
+    \node[note, anchor=north] at (mini.south) {Cells on the $48{\times}27$ grid};
+  \end{scope}
+  \draw[arr] (10.06,0.74) -- (10.06,0.55);
+
+  \node[box, text width=1.2cm, minimum height=0.62cm] (dec) at (11.77,0.1) {Residual\\ decoding};
+  \draw[arr] (11.77,0.74) -- (dec.north);
+  \node[note, anchor=north] at (dec.south) {Codebooks\\ $\mathbf C_1,\mathbf C_2,\mathbf C_3$};
+
+  \begin{scope}[shift={(0.15,0)}]
+    \draw[panel, fill=white] (12.75,-0.75) rectangle (14.45,1.25);
+    \node[paneltitle] at (12.75,1.27) {10 waypoints, top-down};
+    \fill[black!70] (13.05,-0.55) -- ++(-0.07,-0.1) -- ++(0.14,0) -- cycle;
+    \node[note, anchor=west] at (13.13,-0.62) {Robot};
+    \draw[black!60, line width=0.5pt] (12.88,1.06) -- (13.68,1.06);
+    \draw[black!60, line width=0.5pt] (12.88,1.02) -- (12.88,1.10) (13.68,1.02) -- (13.68,1.10);
+    \node[note, anchor=west] at (13.70,1.06) {1\,m};
+    \draw[embNew!45, line width=0.8pt, dash pattern=on 1.8pt off 1.2pt] plot coordinates {(13.050,-0.550) (13.050,-0.351) (13.058,-0.151) (13.082,0.047) (13.134,0.240) (13.237,0.410) (13.403,0.516) (13.598,0.547) (13.794,0.532) (13.984,0.496) (14.168,0.452)};
+    \draw[embNew!70, line width=0.8pt] plot coordinates {(13.050,-0.550) (13.050,-0.351) (13.044,-0.152) (13.061,0.047) (13.122,0.238) (13.239,0.400) (13.410,0.504) (13.605,0.556) (13.804,0.587) (13.999,0.614) (14.190,0.648)};
+    \draw[embNew, line width=1.0pt] plot coordinates {(13.050,-0.550) (13.050,-0.352) (13.045,-0.154) (13.062,0.043) (13.122,0.232) (13.241,0.403) (13.393,0.526) (13.550,0.610) (13.709,0.682) (13.796,0.719) (13.910,0.768)};
+    \foreach \p in {(13.050,-0.352), (13.045,-0.154), (13.062,0.043), (13.122,0.232), (13.241,0.403), (13.393,0.526), (13.550,0.610), (13.709,0.682), (13.796,0.719), (13.910,0.768)} \fill[embNew] \p circle (0.03);
+    \begin{scope}[shift={(13.82,-0.62)}]
+      \draw[embNew!45, line width=0.8pt, dash pattern=on 1.8pt off 1.2pt] (0,0.36) -- (0.18,0.36);
+      \draw[embNew!70, line width=0.8pt] (0,0.2) -- (0.18,0.2);
+      \draw[embNew, line width=1.0pt] (0,0.04) -- (0.18,0.04);
+      \node[note, anchor=west, inner sep=0.5pt] at (0.21,0.36) {$c_1$};
+      \node[note, anchor=west, inner sep=0.5pt] at (0.21,0.2) {$+c_2$};
+      \node[note, anchor=west, inner sep=0.5pt] at (0.21,0.04) {$+c_3$};
+    \end{scope}
+  \end{scope}
+  \draw[arr] (dec.east) -- (12.9,0.1);
+
+  \node[box, text width=1.35cm, minimum height=0.62cm] (ctrl) at (15.6,0.25) {Velocity\\ controller $(v,\omega)$};
+  \draw[arr] (14.6,0.25) -- (ctrl.west);
+
+  \embLoop{ctrl.south}{Track the first waypoint, then replan at the next step}
+\end{tikzpicture}

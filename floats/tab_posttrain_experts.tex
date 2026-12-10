@@ -1,0 +1,29 @@
+  \begin{table}[b]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash\scriptsize}Xccccc@{}}
+  \toprule
+  \textbf{Domain} & \textbf{\footnotesize Benchmarks} & \textbf{Mixed RL} & \textbf{Teacher} & \textbf{MOPD} & \textbf{$\Delta$} & \textbf{Rec.}
+  \\
+  \midrule
+  Tool use             & BFCL V4, ToolSandbox, $\tau^3$-bench (4-domain avg.)                    & 65.12 & 69.16 & \textbf{70.40} & +5.28  &
+  131\% \\
+  Code                 & LCB v5, LCB v6, LCB Pro 25Q2, OJBench                                   & 39.34 & 51.12 & 50.59          & +11.25 &
+  95\%  \\
+  Math                 & GSM8K, GSM-Plus, MATH-500, MATH L5, AIME 25/26, HMMT 25/26              & 70.45 & 75.60 & 75.24          & +4.79  &
+  93\%  \\
+  Long context         & AA-LCR, RULER (128K)                                                    & 56.38 & 64.02 & 60.90          & +4.52  &
+  59\%  \\
+  Agentic work         & Claw-Eval (avg., pass\textasciicircum{}3), PinchBench, WebArena-Verified, GDPval, AutomationBench & 49.40 & 54.53 & 53.97 & +4.57 &
+  89\% \\
+  Enterprise workflows & EnterpriseOps-Gym                                                       & 14.18 & 26.04 & \textbf{26.66} & +12.48 &
+  105\% \\
+  \bottomrule
+  \end{tabularx}
+  \caption{\textbf{MOPD results across domains.} Each score is the mean over the
+  domain's benchmarks. $\Delta$ is MOPD minus Mixed RL, and Rec.\ is the share of
+  the teacher's gain the student recovers. Bold marks a student above its teacher.}
+  \label{tab:mopd-teachers}
+  \end{table}

@@ -1,0 +1,18 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.62\linewidth, height=5.2cm,
+  xlabel={Encoder + projector compute (TFLOPs, $1024\times768$ image)}, ylabel={Mean accuracy (\%), 13 benchmarks},
+  xmin=0, xmax=9.2, ymin=50.5, ymax=57.6, grid=major, grid style={black!8},
+  tick label style={font=\scriptsize}, label style={font=\scriptsize},
+  nodes near coords, point meta=explicit symbolic, nodes near coords style={font=\scriptsize, anchor=west, xshift=2pt},
+]
+\addplot[only marks, mark=*, mark size=2.2pt, black!55] coordinates {(0.9,54.8)[Qwen3.5-0.8B] (2.8,55.9)[Qwen3.5-2B] (3.7,54.5)[SigLIP2] (3.8,55.2)[C-RADIOv4] (6.2,55.5)[Kimi-K3] (7.2,51.4)[Penguin]};
+\addplot[only marks, mark=*, mark size=3.2pt, liquidpurple, nodes near coords style={font=\scriptsize\bfseries, anchor=south, yshift=3pt, text=liquidpurple}] coordinates {(1.3,55.9)[Liquid encoder (164M)]};
+\draw[densely dashed, liquidpurple!60] (axis cs:1.3,55.9) -- (axis cs:2.8,55.9);
+\end{axis}
+\end{tikzpicture}
+\caption{\textbf{Vision encoder quality versus compute.} Mean accuracy over 13 vision-language benchmarks with a shared LFM2.5-230M language backbone, against theoretical encoder-plus-projector FLOPs. The Liquid encoder matches the Qwen3.5-2B encoder at $2.2\times$ lower compute. Compared encoders: Qwen3.5~\citep{qwen2026qwen35}, SigLIP2~\citep{tschannen2025siglip}, C-RADIOv4~\citep{nvidia2026cradiov4}, Penguin~\citep{zhang2026penguinvl}, and Kimi-K3~\citep{kimiteam2026k3}.}
+\label{fig:venc}
+\end{figure}

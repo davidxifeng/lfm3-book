@@ -1,0 +1,28 @@
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{l c c c}
+\toprule
+ & \textbf{LFM3-1.7B} & LFM2-1.2B & LFM2-2.6B \\
+\midrule
+Layers (conv / SWA / global)       & 24 (13 / 5 / 6) & 16 (10 / 0 / 6) & 30 (22 / 0 / 8) \\
+Convolution kernel $k$             & 7               & 3               & 3 \\
+Sliding window $W$                 & 256             & --              & -- \\
+$d_{\text{model}}$                 & 2048            & 2048            & 2048 \\
+FFN dimension (SwiGLU)             & 7680            & 8192            & 10752 \\
+Query heads / KV heads / head dim  & 16 / 4 / 128    & 32 / 8 / 64     & 32 / 8 / 64 \\
+RoPE (global layers)               & $\rho=0.5$, $b=10^6$ & full     & full \\
+RoPE (SWA layers)                  & full, $b=10^4$  & --              & -- \\
+Attention output gate              & head-wise sigmoid & --            & -- \\
+Normalization                      & sandwich        & pre-norm        & pre-norm \\
+Vocabulary                         & 128,000         & 65,536          & 65,536 \\
+Context length                     & 262,144         & 32,768          & 32,768 \\
+KV cache per token (16-bit)        & 12\,KiB         & 12\,KiB         & 16\,KiB \\
+\midrule
+Total parameters                   & 1.73B           & 1.2B            & 2.6B \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{LFM3 backbone hyperparameters compared with LFM2.} LFM2 values are taken from~\citet{liquid2025lfm2}. KV cache per token counts keys and values of all layers whose cache grows with context, at 2 bytes per element. Both LFM3 and LFM2 use QK-Norm and tied embeddings. $\rho$ is the fraction of each head that is rotated and $b$ is the RoPE base.}
+\label{tab:arch}
+\end{table}

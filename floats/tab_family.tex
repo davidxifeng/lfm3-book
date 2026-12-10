@@ -1,0 +1,20 @@
+\begin{table}[!htb]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{l c l l c}
+\toprule
+\textbf{Model} & \textbf{Params} & \textbf{Inputs} & \textbf{Outputs} & \textbf{Context} \\
+\midrule
+\base{}  & 1.73B & text & text & 256K \\
+\lfmtext{} & 1.73B & text & text, tool calls & 256K \\
+\lfmvl{} & 1.92B & text, image, video & text, tool calls & 128K \\
+\lfmaudio{} & 2B & text, audio (16\,kHz) & text, speech (24\,kHz), tool calls & 32K \\
+\lfmomni{} & 2.17B & text, image, video, audio & text, speech (24\,kHz), tool calls & 32K \\
+d1-2B & 1.92B & text/JSON, image, video & typed answers with probabilities & 128K \\
+d1-Omni-2B & 2.17B & text/JSON, image, video, audio & typed answers with probabilities & 128K \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Released LFM3 checkpoints: the base model and the six post-trained models.} Parameter counts and context lengths are those of the released checkpoints. \lfmvl{} comprises the 1.73B-parameter language model, a 164M-parameter vision encoder, and a 25M-parameter projector.}
+\label{tab:family}
+\end{table}

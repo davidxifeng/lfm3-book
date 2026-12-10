@@ -1,0 +1,25 @@
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{l l}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+Parameters & $\approx$74M \\
+Sample rate & 24\,kHz \\
+Analysis / synthesis & STFT / iSTFT, window 1280, hop 320 (75\,Hz), 641 bins \\
+Codec frame & 6 STFT frames = 1920 samples = 80\,ms (12.5\,Hz) \\
+Encoder / decoder & 8 LFM3 blocks each (5 conv, 3 attention), width 512 \\
+Encoder & causal \\
+Decoder input upsampling & $6\times$ nearest-neighbor repetition, 12.5\,Hz $\rightarrow$ 75\,Hz \\
+ & each latent embedding is repeated over 6 frames before the LFM3 blocks \\
+Decoder attention window & 30 STFT frames (400\,ms), causal \\
+Quantizer & grouped FSQ, 12 groups $\times$ 4 dims, levels $(8,7,6,6)$ \\
+Codebooks $\times$ codes & $12 \times 2{,}016$ \\
+Bitrate & $\approx 1.65$\,kbps \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{LiquidCodec configuration.}}
+\label{tab:codec}
+\end{table}

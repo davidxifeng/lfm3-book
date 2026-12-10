@@ -1,0 +1,25 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  box/.style={rectangle, rounded corners=2pt, draw=black!70, line width=0.5pt, align=center, minimum height=0.8cm},
+  arrow/.style={-{Stealth[length=1.6mm]}, line width=0.5pt},
+]
+\node[box, fill=black!4, minimum width=1.6cm] (mic) at (0,0.9) {16\,kHz audio\\128 log-mel, 10\,ms};
+\node[box, fill=liquidlavender!35, minimum width=2.6cm] (enc) at (2.95,0.9) {causal audio encoder\\$8\times$ conv downsampler\\+ 17 LFM layers (SWA, conv)};
+\node[box, fill=white, minimum width=1.3cm] (proj) at (5.55,0.9) {MLP\\projector};
+\node[box, fill=black!4, minimum width=1.6cm] (txt) at (5.55,-0.6) {text tokens};
+\node[box, fill=liquidpurple!12, draw=liquidpurple, minimum width=2.2cm, minimum height=2.1cm] (lm) at (8.05,0.15) {LFM3\\backbone\\(1.73B)};
+\node[box, fill=white, minimum width=1.5cm] (head) at (10.65,1.0) {LM head\\text, tool calls};
+\node[box, fill=liquidlavender!35, minimum width=1.5cm] (depth) at (10.65,-0.7) {depth decoder\\12 codebooks};
+\node[box, fill=liquidlavender!35, minimum width=1.6cm] (codec) at (13.0,-0.7) {LiquidCodec\\decoder};
+\node[box, fill=black!4, minimum width=1.3cm] (spk) at (13.0,0.75) {24\,kHz\\speech};
+\draw[arrow] (mic) -- (enc); \draw[arrow] (enc) -- (proj); \draw[arrow] (proj.east) -- (lm.west |- proj.east);
+\draw[arrow] (txt.east) -- (lm.west |- txt.east);
+\draw[arrow] (lm.east |- head.west) -- (head.west); \draw[arrow] (lm.east |- depth.west) -- (depth.west);
+\draw[arrow] (depth) -- (codec); \draw[arrow] (codec) -- (spk);
+\draw[arrow, dashed, black!60] (depth.south) -- ++(0,-0.45) -| node[pos=0.25, below, font=\tiny] {generated frame fed back as sum of 12 codebook embeddings} (lm.south);
+\end{tikzpicture}
+\caption{\textbf{\lfmaudio{} architecture.} Input audio is encoded causally into 80\,ms tokens. Generated speech is a sequence of frames of 12 LiquidCodec codes at 12.5 frames per second, which a small bidirectional depth decoder predicts from the backbone's hidden state.}
+\label{fig:audio_arch}
+\end{figure}

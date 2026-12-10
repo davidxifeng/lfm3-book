@@ -1,0 +1,23 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  bx/.style={rectangle, rounded corners=2pt, draw=black!70, fill=white, minimum height=0.95cm, align=center, inner sep=3pt},
+  ar/.style={-{Stealth[length=1.4mm]}, line width=0.45pt, draw=black!75},
+  rate/.style={font=\tiny, text=liquidpurple},
+]
+\node[bx, fill=black!4] (w) at (0,0) {16\,kHz\\waveform};
+\node[bx] (mel) at (2.3,0) {128-bin log-mel\\25\,ms window};
+\node[bx] (ds) at (4.95,0) {3 stride-2 convs\\(freq.\ $\times$ time)};
+\node[bx, fill=liquidlavender!35] (enc) at (7.85,0) {17 LFM layers\\10 conv ($k{=}3$) + 7 attention\\causal window 2.56\,s};
+\node[bx] (mlp) at (10.6,0) {MLP\\projector};
+\node[bx, fill=liquidpurple!12, draw=liquidpurple] (lm) at (12.6,0) {LFM3\\backbone};
+\draw[ar] (w)--(mel); \draw[ar] (mel)--(ds); \draw[ar] (ds)--(enc); \draw[ar] (enc)--(mlp); \draw[ar] (mlp)--(lm);
+\node[rate] at (3.62,0.68) {100 frames/s};
+\node[rate] at (6.25,0.68) {12.5 tokens/s};
+\node[rate] at (9.45,0.68) {width 768};
+\node[rate] at (11.65,0.68) {width 2048};
+\end{tikzpicture}
+\caption{\textbf{Causal audio encoder.} Every 8 spectrogram frames (80\,ms) become one audio token. Because every layer is causal with bounded state, tokens are computed and prefilled into the backbone while the user is still speaking.}
+\label{fig:aenc}
+\end{figure}

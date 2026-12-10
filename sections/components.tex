@@ -1,0 +1,69 @@
+\section{Multimodal Components for the Edge}
+\label{sec:components}
+
+This section describes the multimodal components of LFM3: two encoders and a speech output path. We designed them for the on-device constraints of Section~\ref{sec:intro}, using the same hardware-in-the-loop search as for the backbone (Section~\ref{sec:search}). The Liquid vision encoder (Section~\ref{subsec:venc}) is used by \lfmvl{}, \lfmomni{}, and the d1 models. The causal audio encoder (Section~\ref{subsec:aenc}) is used by \lfmaudio{}, \lfmomni{}, and d1-Omni-2B. Speech output, used by \lfmaudio{} and \lfmomni{}, combines a parallel depth decoder with the LiquidCodec speech codec (Sections~\ref{subsec:speechgen} and~\ref{subsec:depth}).
+
+\subsection{Liquid Vision Encoder}
+\label{subsec:venc}
+
+\input{floats/fig_vl_arch}
+
+The Liquid vision encoder has 164.2M parameters. With the 25.2M-parameter projector that maps its outputs into the backbone, the total is 189.4M. Most layers are gated 2D convolutions, which mix information between neighboring patches, and the remainder are bidirectional attention layers, which give every patch a view of the whole image. Because convolution cost grows linearly with the number of patches and attention cost grows quadratically, the encoder requires fewer FLOPs than the ViT encoders of comparable accuracy in our comparison (Figure~\ref{fig:venc}).
+
+\paragraph{Architecture.} A linear layer embeds each $16\times16$ patch. The encoder then applies 14 pre-norm layers of width 1024, each followed by a SwiGLU FFN with hidden size 2560 (Figure~\ref{fig:vl_arch}). Eight layers are gated depthwise 2D convolutions, a two-dimensional extension of the LFM2 operator: a linear map produces $(\mathbf{B},\mathbf{C},\tilde{\mathbf{h}})$, and the layer outputs $\mathrm{Linear}_{\text{out}}\big(\mathbf{C}\odot\mathrm{DWConv}_{3\times3}(\mathbf{B}\odot\tilde{\mathbf{h}})\big)$, where the $3\times3$ depthwise convolution runs over the patch grid of one time slice. The other six layers use bidirectional GQA with 16 query heads, 8 KV heads, head dimension 64, QK-Norm, and axial 2D RoPE, in which half of each head's rotary dimensions encode the patch row and the other half the patch column. The first two layers are convolutions, and the two layer types alternate thereafter.
+
+\paragraph{Video.} The encoder processes video two sampled frames at a time. The patch embedding projects each $2\times16\times16$ block, covering the same patch position in two consecutive sampled frames, into a single embedding. These frames need not be adjacent in the original video. A still image is duplicated along the time axis to match this input shape. No encoder layer operates across frame pairs, so temporal information across pairs is combined only in the language backbone. Pairing frames halves the number of time slices relative to encoding each sampled frame separately.
+
+\paragraph{Projector.} The projector applies LayerNorm, concatenates each $2\times2$ block of encoder outputs (pixel unshuffle~\citep{shi2016real}), and maps the result to the backbone width with a two-layer GELU MLP of hidden size 4096. Each visual token therefore covers a $32\times32$-pixel region of one time slice. An image resized to $H'\times W'$ yields $(H'/32)(W'/32)$ visual tokens, and an even number $F$ of sampled frames at the same resolution yields $(F/2)(H'/32)(W'/32)$, excluding text delimiters and timestamps. Images are processed at dynamic resolution without tiling (Section~\ref{subsec:vl_inputs}).
+
+\paragraph{Quality and compute.} To compare the encoders independently of the VLMs in which they were released, Figure~\ref{fig:venc} pairs each with the same LFM2.5-230M language model. Accuracy is the unweighted mean over 13 benchmarks, each scored from 0 to 100 (MME rescaled from 0--2800): ChartQA, DocVQA, TextVQA, POPE, InfoVQA, RealWorldQA, MME, BLINK, MMMU-Pro, MathVista, LogicVista, RefCOCO-M, and MMStar. The Liquid encoder and the Qwen3.5-2B encoder both reach 55.9\%, although per-benchmark scores differ. The Liquid encoder requires 1.3 TFLOPs, whereas the Qwen3.5-2B encoder requires 2.8 ($2.2\times$ more). SigLIP2 reaches 54.5\% at 3.7 TFLOPs. Only Qwen3.5-0.8B uses less compute (0.9 TFLOPs), and it scores 1.1 points lower. FLOP counts include each encoder and its projector for a $1024\times768$ source image under that encoder's own preprocessing.
+
+\input{floats/fig_venc}
+
+\subsection{Causal Audio Encoder}
+\label{subsec:aenc}
+
+\input{floats/fig_aenc}
+
+Input audio at 16\,kHz is converted to 128-bin log-mel features with a 25\,ms window and a 10\,ms hop (Figure~\ref{fig:aenc}). Features are not normalized with statistics of the whole recording, so feature extraction stays causal.
+
+The encoder starts with a downsampler made of three stride-2 convolutions over the frequency and time axes, which maps every 8 frames to one 768-dimensional vector. The first convolution is dense and the other two are depthwise-separable. The result is one token per 80\,ms (12.5\,Hz), the same frame rate as the speech codec. The encoder body is a 17-layer LFM2-style stack of width 768 with 10 gated short-convolution layers (kernel size 3) and 7 attention layers (8 query heads and 4 KV heads). The attention layers only see a causal window of 32 tokens, or 2.56\,s.
+
+Because every layer is causal and keeps a bounded state, the encoder's memory does not grow with the length of the recording, and it can follow a live microphone stream. Each 80\,ms token is computed as soon as its input frames have arrived and is prefilled into the backbone right away. Most of a spoken prompt is therefore processed while the user is still speaking, and the time to first token after the end of speech can be as low as 50\,ms. A two-layer MLP with GELU maps the encoder outputs to the width of the backbone.
+
+To pre-train the encoder, we attach an LFM3 decoder pre-trained on text and train on a large automatic speech recognition (ASR) corpus. The LFM3 decoder is then discarded, and the encoder weights initialize the training of \lfmaudio{} and \lfmomni{}.
+
+\subsection{LiquidCodec}
+\label{subsec:speechgen}
+\label{subsec:codec}
+
+LiquidCodec~\citep{liquid2026codec} is our first in-house speech tokenizer, a 74M-parameter streaming codec used by \lfmaudio{} and \lfmomni{}. It represents 24\,kHz speech as 12 discrete codes per frame at 12.5\,Hz (one frame every 80\,ms). The backbone predicts these codes, and the decoder converts them to speech.
+Earlier LFM audio models used Mimi's encoder and residual vector quantization (RVQ)~\citep{defossez2024moshi}, and LFM2.5-Audio replaced only Mimi's decoder, with a Vocos-inspired detokenizer that runs $8\times$ faster than Mimi's decoder~\citep{siuzdak2023vocos,liquid2026lfm25}. LiquidCodec instead uses grouped finite scalar quantization (GFSQ)~\citep{mentzer2024fsq,liao2024fishspeech}, which has no residual ordering and supports MaskGIT-style parallel codebook prediction~\citep{chang2022maskgit,fejgin2026framestacked} (Section~\ref{subsec:depth}).
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\linewidth]{images/fig_codec.png}
+    \caption{\textbf{LiquidCodec architecture.}}
+\label{fig:codec_arch}
+\end{figure}
+
+\paragraph{Architecture.} The encoder and decoder use symmetric eight-layer hybrid LFM3 stacks (Figure~\ref{fig:codec_arch} and Appendix~\ref{app:codec}, Table~\ref{tab:codec}). A short-time Fourier transform (STFT) produces spectral coefficients at 75\,Hz, which a convolutional frontend downsamples to 12.5\,Hz before encoding. The 256-dimensional latent is projected to $12\times4=48$ dimensions and quantized in groups of four with levels $(8,7,6,6)$, giving 12 codebooks of $2{,}016$ codes each and a nominal bitrate of $1.65$\,kbps. The quantized groups are concatenated and mapped to frame embeddings, then repeated sixfold to restore 75\,Hz. The decoder predicts spectral coefficients for inverse STFT, avoiding learned transposed-convolution upsampling. Both stacks mix information only from past frames, and the waveform is produced through a fixed-size buffer, so audio can be encoded while it is recorded and played while it is decoded. In FP32 on one Apple M4 Max CPU thread, LiquidCodec encodes at about $361\times$ real time and decodes at $87\times$. This gives $13\times$ faster encoding and $2.9\times$ faster decoding than Mimi (Table~\ref{tab:codec_speed}).
+
+\paragraph{Training.} We pre-train on 264,000 hours of speech in 107 languages for 150,000 steps, with 2.88-second crops, waveform and spectral losses, and no adversarial loss.
+To remove metallic artifacts, we then fine-tune for 100,000 steps on 55,000 hours of cleaner multilingual speech natively sampled at 24\,kHz or above, adding adversarial critics on waveforms, spectra, and speech features. Finally, quantization-aware training (QAT)~\citep{Jacob2018Quantization} fine-tunes only the decoder for GGUF deployment with Q4\_0, Q4\_K\_M, and Q8\_0 weight quantization. Q4\_0 reduces decoder weight storage by a factor of $3.5$ compared with BF16.
+
+\paragraph{Reconstruction.} We compare against X-Codec 2~\citep{ye2025llasa}, NanoCodec~\citep{casanova2025nanocodec}, and Mimi~\citep{defossez2024moshi} on LibriSpeech test-clean, Seed-TTS English and Mandarin, and FLEURS~\citep{conneau2023fleurs} German, French, Mandarin, Japanese, and Korean (Appendix~\ref{app:codec}, Table~\ref{tab:codec_recon}). We measure character error rate (CER), SQUIM-estimated MOS (SQMOS)~\citep{kumar2023torchaudio}, wideband PESQ~\citep{rix2001pesq}, ViSQOL~\citep{hines2015visqol}, ECAPA2-based speaker encoder cosine similarity (SECS)~\citep{casanova2022yourtts,thienpondt2024ecapa2}, and mel distance. BF16 LiquidCodec achieves the best ViSQOL and lowest mel distance on all eight sets, and the best SQMOS and SECS on three each, including ties. NanoCodec has the best PESQ and the lowest CER on seven of the eight sets, and the best SQMOS and SECS on four. LiquidCodec reduces mel distance by 20--37\% relative to Mimi. Q4\_0 retains the ViSQOL and mel-distance advantage over the external codecs.
+
+\input{floats/tab_codec_speed}
+
+\paragraph{Learnability for speech generation.} Faithful reconstruction does not guarantee that a language model can easily predict a codec's tokens. Each codec's TTS model pairs a pre-trained \lfmtext{} backbone with a six-layer, 1,024-dimensional autoregressive depth decoder that predicts codebooks within each frame. Each model is trained on 101,000 hours in six languages (English, Chinese, German, French, Japanese, and Korean) for 350,000 steps with a global batch size of 256 on eight AMD MI325X GPUs. Each run uses identical batches and ordering, with embeddings and output heads sized for its codec. For Mimi, we use 12 codebooks and upweight its semantic first codebook. We evaluate from text alone, without a reference speech prompt, and aggregate results over three generation seeds. BF16 LiquidCodec achieves the highest UTMOSv2 naturalness score on all eight sets and the lowest error rate on LibriSpeech, both Seed-TTS sets, and FLEURS German (Table~\ref{tab:codec_tts}). Repeating the experiment with a Qwen3-1.7B backbone~\citep{yang2025qwen3} gives consistent results.
+
+\input{floats/tab_codec_tts}
+
+\subsection{Parallel Depth Decoder}
+\label{subsec:depth}
+
+LiquidCodec represents each audio frame with 12 codes, compared with the eight Mimi codes used in LFM2.5-Audio. Predicting these codes autoregressively with an RQ-Transformer-style depth transformer~\citep{lee2022depthformer,defossez2024moshi} would require 12 sequential steps per frame. To reduce this cost, we use a semi-parallel depth decoder based on iterative masked prediction, drawing on MaskGIT~\citep{chang2022maskgit}, MAR~\citep{li2024mar}, and MaskGIT-style local transformers for speech generation~\citep{fejgin2026framestacked}.
+
+For each audio frame, the backbone's hidden state conditions a three-layer bidirectional depth decoder that predicts the 12 codebook tokens. During training, we mask a random subset of tokens and train the decoder to recover them. At inference, all tokens start masked and are filled in over three passes, with four randomly selected positions predicted per pass. Each pass uses the tokens generated so far. Once the frame is complete, its token embeddings are summed and fed back to the backbone to generate the next frame. Generation therefore remains autoregressive across frames, while the codebooks within a frame are decoded in a few parallel passes.
+

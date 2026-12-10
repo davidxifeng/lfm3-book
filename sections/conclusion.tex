@@ -1,0 +1,15 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+LFM3 is a family of natively multimodal 2B-class models built on one pre-trained backbone. Its vision encoder, causal audio encoder, and speech output path were designed for on-device use, where encoder compute, streaming input, and real-time speech output decide whether a model is practical. The same backbone, with these components where needed, serves text, vision, audio, omni-modal, and decision models that run on phones, laptops, single-board computers, and robotics platforms and can be fine-tuned on a single GPU. The tri-hybrid backbone confines the growing part of the key-value cache to 6 of its 24 layers. Built on it, \lfmtext{} scores higher on average than the larger Qwen3.5-9B on agent, tool-use, coding, instruction-following, knowledge, and long-context benchmarks, and \lfmvl{} leads vision-language models of similar size by at least 7.4 points. \lfmaudio{} has the lowest multilingual recognition error and the best TTS quality among the models we compare, \lfmomni{} is best on all three audio-visual video benchmarks, and d1-2B outperforms its 3B predecessor on decision benchmarks with about two thirds of the parameters.
+
+\subsection{Limitations}
+
+\paragraph{Capacity.} At 1.7B parameters, \lfmtext{} trails larger models on knowledge-intensive evaluations such as GPQA Diamond and Humanity's Last Exam without tools, on agentic coding (SWE-bench and Terminal-Bench), and on RULER at 128K tokens. We recommend retrieval or search for knowledge-heavy tasks, and we do not recommend the model for agentic coding or complex multi-step reasoning. Its AA-Omniscience profile, with low accuracy and a high non-hallucination rate, shows that it usually declines to answer when it does not know. 
+
+\paragraph{Multimodal scope.} \lfmvl{} is not recommended for coding or complex reasoning, and its largest gaps to larger models are long-video understanding and multimodal agentic tool use. \lfmaudio{} supports interleaved voice chat and live transcription in English only. LiquidCodec trails NanoCodec on PESQ and character error rate in reconstruction. \lfmomni{} does not reason before answering, and its 32K context limits the length of video with sound that it can take in. d1-Omni-2B loses accuracy on long spoken content. d1-2B becomes less reliable on states longer than about 64K tokens, and its estimates are more reliable for counts and scores than for free-valued quantities.
+
+\subsection{Availability}
+\label{subsec:avail}
+
+All models in this report are released with open weights under the LFM Open License v1.0 at \href{https://huggingface.co/collections/LiquidAI/lfm3}{huggingface.co/collections/LiquidAI/lfm3}, together with quantized variants (FP8, NVFP4, GGUF, MLX, or ONNX, depending on the model; Section~\ref{sec:deployment}) and fine-tuning notebooks. LiquidCodec is also available as a standalone model at \href{https://huggingface.co/LiquidAI/Liquid-Codec}{huggingface.co/LiquidAI/Liquid-Codec}. LFM3 runs in \texttt{llama.cpp}, MLX, vLLM, SGLang, Transformers, and ONNX Runtime.

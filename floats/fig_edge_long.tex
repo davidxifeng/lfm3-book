@@ -1,0 +1,58 @@
+\begin{figure}[!t]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[
+  group style={group size=3 by 2, horizontal sep=1.2cm, vertical sep=1.4cm},
+  width=0.335\linewidth, height=4.4cm,
+  xmin=0, xmax=136, ymin=0, xtick={0,32,64,96,128}, xticklabels={0,32K,64K,96K,128K},
+  tick label style={font=\scriptsize}, label style={font=\scriptsize}, title style={font=\scriptsize},
+  grid=major, grid style={black!8},
+]
+\nextgroupplot[title={(a) AMD Ryzen AI Max+ 395}, ylabel={Peak memory (GB)}, legend to name=edgelonglegend, legend columns=5, legend style={font=\scriptsize, draw=none, /tikz/every even column/.append style={column sep=8pt}}]
+\addplot[liquidpurple, very thick, mark=*, mark size=1.6pt] coordinates {(4,2.19) (32,2.75) (64,3.30) (128,4.47)};
+\addlegendentry{LFM3-1.7B}
+\addplot[black!55, mark=square*, mark size=1.6pt] coordinates {(4,2.48) (32,3.84) (64,5.49) (128,8.65)};
+\addlegendentry{MiniCPM5-2B}
+\addplot[teal!70!black, mark=triangle*, mark size=1.6pt] coordinates {(4,4.81) (32,6.00) (64,7.35) (128,10.08)};
+\addlegendentry{Qwen3.5-4B}
+\addplot[orange!85!black, mark=diamond*, mark size=1.6pt] coordinates {(4,7.23) (32,8.41) (64,9.76) (128,12.49)};
+\addlegendentry{Qwen3.5-9B}
+\addplot[red!60!black, mark=pentagon*, mark size=1.6pt] coordinates {(4,8.84) (32,9.52) (64,10.36) (128,11.92)};
+\addlegendentry{Gemma 4 E4B}
+\nextgroupplot[title={(b) Apple M5 Max}]
+\addplot[liquidpurple, very thick, mark=*, mark size=1.6pt] coordinates {(4,1.84) (32,2.25) (64,2.73) (128,3.67)};
+\addplot[black!55, mark=square*, mark size=1.6pt] coordinates {(4,2.19) (32,3.48) (64,4.96) (128,7.93)};
+\addplot[teal!70!black, mark=triangle*, mark size=1.6pt] coordinates {(4,4.16) (32,5.16) (64,6.31) (128,8.60)};
+\addplot[orange!85!black, mark=diamond*, mark size=1.6pt] coordinates {(4,6.79) (32,7.80) (64,8.94) (128,11.23)};
+\addplot[red!60!black, mark=pentagon*, mark size=1.6pt] coordinates {(4,6.17) (32,6.69) (64,7.30) (128,8.51)};
+\nextgroupplot[title={(c) iPhone 17 Pro}, xmax=268, xtick={0,64,128,192,256}, xticklabels={0,64K,128K,192K,256K}]
+\addplot[liquidpurple, very thick, mark=*, mark size=1.6pt] coordinates {(4,1.50) (32,1.90) (64,2.38) (128,3.33) (160,3.81) (192,4.29) (224,4.76) (256,5.24)};
+\addplot[black!55, mark=square*, mark size=1.6pt] coordinates {(4,1.86) (32,3.15) (64,4.64)};
+\addplot[teal!70!black, mark=triangle*, mark size=1.6pt] coordinates {(4,3.52) (32,4.53) (64,5.68)};
+\addplot[orange!85!black, mark=diamond*, mark size=1.6pt] coordinates {(4,5.82) (32,6.82)};
+\addplot[red!60!black, mark=pentagon*, mark size=1.6pt] coordinates {(4,5.61) (32,6.15) (64,6.76)};
+\nextgroupplot[title={(d) AMD Ryzen AI Max+ 395}, ylabel={Decode tokens/s}, xlabel={Tokens in context}]
+\addplot[liquidpurple, very thick, mark=*, mark size=1.6pt] coordinates {(4,164.4) (32,129.7) (64,104.4) (128,73.7)};
+\addplot[black!55, mark=square*, mark size=1.6pt] coordinates {(4,116.9) (32,70.1) (64,48.2) (128,30.0)};
+\addplot[teal!70!black, mark=triangle*, mark size=1.6pt] coordinates {(4,65.1) (32,51.2) (64,41.2) (128,29.5)};
+\addplot[orange!85!black, mark=diamond*, mark size=1.6pt] coordinates {(4,39.7) (32,34.0) (64,29.3) (128,22.9)};
+\addplot[red!60!black, mark=pentagon*, mark size=1.6pt] coordinates {(4,53.6) (32,37.6) (64,28.0) (128,17.6)};
+\nextgroupplot[title={(e) Apple M5 Max}, xlabel={Tokens in context}]
+\addplot[liquidpurple, very thick, mark=*, mark size=1.6pt] coordinates {(4,298.5) (32,230.5) (64,191.1) (128,142.5)};
+\addplot[black!55, mark=square*, mark size=1.6pt] coordinates {(4,202.2) (32,106.0) (64,67.3) (128,38.7)};
+\addplot[teal!70!black, mark=triangle*, mark size=1.6pt] coordinates {(4,131.1) (32,100.3) (64,79.5) (128,58.3)};
+\addplot[orange!85!black, mark=diamond*, mark size=1.6pt] coordinates {(4,86.9) (32,71.3) (64,61.6) (128,47.0)};
+\addplot[red!60!black, mark=pentagon*, mark size=1.6pt] coordinates {(4,107.3) (32,86.9) (64,70.4) (128,52.9)};
+\nextgroupplot[title={(f) iPhone 17 Pro}, xlabel={Tokens in context}]
+\addplot[liquidpurple, very thick, mark=*, mark size=1.6pt] coordinates {(4,54.2) (32,43.7) (64,32.1) (128,22.0)};
+\addplot[black!55, mark=square*, mark size=1.6pt] coordinates {(4,37.7) (32,15.8) (64,9.0)};
+\addplot[teal!70!black, mark=triangle*, mark size=1.6pt] coordinates {(4,21.9) (32,15.5) (64,11.6)};
+\addplot[orange!85!black, mark=diamond*, mark size=1.6pt] coordinates {(4,12.7) (32,10.3)};
+\addplot[red!60!black, mark=pentagon*, mark size=1.6pt] coordinates {(4,20.6) (32,15.4) (64,11.9)};
+\end{groupplot}
+\end{tikzpicture}
+
+\ref*{edgelonglegend}
+\caption{\textbf{Peak memory and decode speed versus context length} with \texttt{llama.cpp} (Q4\_0 weights, batch size 1, GPU offload, and decode generates 100 tokens after the prompt), on the devices and builds of Table~\ref{tab:edge_text}. On the AMD device, memory is the sum of the host and GPU peaks. On the iPhone 17 Pro, a baseline's curve ends at the last length before its run was killed (signal 9). \lfmtext{} was measured for memory up to 262,144 tokens and for decode up to 131,072 tokens.}
+\label{fig:edge_long}
+\end{figure}

@@ -1,0 +1,19 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{l c c c c c c}
+\toprule
+\textbf{Model} & \textbf{BF16} & \textbf{FP8} & \textbf{NVFP4} & \textbf{GGUF} & \textbf{MLX} & \textbf{ONNX} \\
+\midrule
+\base{}        & \checkmark & -- & -- & -- & -- & -- \\
+\lfmtext{}     & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark \\
+\lfmvl{}       & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark \\
+\lfmaudio{}    & \checkmark & -- & -- & \checkmark & \checkmark & \checkmark \\
+\lfmomni{}     & \checkmark & -- & -- & \checkmark & \checkmark & \checkmark \\
+d1-2B          & \checkmark & -- & -- & \checkmark & \checkmark & \checkmark \\
+d1-Omni-2B     & \checkmark & -- & -- & \checkmark & \checkmark & \checkmark \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Released checkpoint formats.} BF16, FP8, and NVFP4 target GPU serving. GGUF (\texttt{llama.cpp}), MLX (Apple silicon), and ONNX (ONNX Runtime) target on-device inference.}
+\label{tab:formats}
+\end{table}

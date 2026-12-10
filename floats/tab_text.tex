@@ -1,0 +1,8 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\resizebox{\linewidth}{!}{\input{tables/text_main}}
+\caption{\textbf{Evaluation of \lfmtext{}.} The SFT, Mixed RL, and MOPD columns are earlier checkpoints of \lfmtext{}, and the Agentic RL column is the released model. Best score per row among the released models in bold, second best underlined. All models are evaluated by Liquid AI and served the same way (vLLM, BF16, full context length). For AA-Omniscience we report the index together with its accuracy and non-hallucination components. The index scores $+1$ for a correct answer, $-1$ for an incorrect one, and $0$ for an abstention, scaled to $[-100,100]$. The non-hallucination rate is the share of questions not answered correctly on which the model did not give an incorrect answer. Benchmark references are listed in Appendix~\ref{app:benchrefs}.}
+\label{tab:text}
+\end{table}
